@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <title>Kartenkönig</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .stage { perspective: 900px; margin-bottom: 18px; }
+        .playing-card {
+            width: min(62vw, 230px);
+            aspect-ratio: 5 / 7;
+            margin: 0 auto;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s ease;
+        }
+        .playing-card.flipped { transform: rotateY(180deg); }
+        .face {
+            position: absolute; inset: 0; border-radius: 16px; backface-visibility: hidden;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+        }
+        .back-face {
+            background: repeating-linear-gradient(45deg, #b3122a 0 10px, #ff4757 10px 20px);
+            border: 6px solid white; font-size: 3.5rem;
+        }
+        .front-face {
+            transform: rotateY(180deg);
+            background: #fdfdfd; color: #111; flex-direction: column;
+        }
+        .front-face.red { color: #d63031; }
+        .corner { position: absolute; font-weight: bold; font-size: 1.4rem; line-height: 1; text-align: center; }
+        .corner.tl { top: 10px; left: 12px; }
+        .corner.br { bottom: 10px; right: 12px; transform: rotate(180deg); }
+        .pip { font-size: 5rem; }
+
+        .rule-card { background: var(--card); border-radius: 15px; padding: 16px; text-align: center; border-bottom: 4px solid var(--accent); margin-bottom: 15px; min-height: 110px; }
+        .rule-card h2 { margin: 0 0 6px; color: var(--accent); font-size: 1.4rem; }
+        .rule-card p { margin: 0; line-height: 1.4; }
+        .stats { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.9rem; margin: 10px 2px 0; }
+        .kings { letter-spacing: 2px; }
+        details { margin-top: 10px; }
+        details summary { cursor: pointer; color: var(--muted); }
+        details table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+        details td { padding: 6px 4px; border-top: 1px solid #444; vertical-align: top; }
+        details td:first-child { font-weight: bold; width: 2.5em; color: var(--accent); }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="stage">
+            <div class="playing-card" id="pcard">
+                <div class="face back-face">👑</div>
+                <div class="face front-face" id="front"></div>
+            </div>
+        </div>
+
+        <div class="rule-card" id="rule">
+            <h2>Kartenkönig</h2>
+            <p>Reihum zieht jede Person eine Karte. Jede Karte hat eine Regel. Wer den 4. König zieht, muss den Königsbecher leeren!</p>
+        </div>
+
+        <button class="btn" id="draw" type="button">Karte ziehen</button>
+        <div class="stats"><span id="left">52 Karten übrig</span><span class="kings" id="kings">Könige: ♔♔♔♔</span></div>
+
+        <section class="panel" style="margin-top:18px">
+            <details>
+                <summary>Alle Regeln anzeigen</summary>
+                <table id="ruleTable"></table>
+            </details>
+        </section>
+        <button class="btn ghost" id="restart" type="button">🔄 Neu mischen</button>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K'];
+        const SUITS = [['♠', false], ['♥', true], ['♦', true], ['♣', false]];
+
+        // Regeln: {T}/{TP}/{NS:n} werden je nach Modus ersetzt
+        function rules() {
+            const cup = DG.settings.noAlc
+                ? 'Die ersten 3 Könige legen eine Strafe fest. Wer den 4. König zieht, muss alle 3 erledigen!'
+                : 'Die ersten 3 Könige kippen etwas von ihrem Getränk in den Becher in der Mitte. Wer den 4. König zieht, trinkt ihn leer!';
+            return {
+                A:  ['Wasserfall 🌊', DG.settings.noAlc
+                        ? 'Alle machen gleichzeitig Hampelmänner. Aufhören darf man erst, wenn die Person davor aufhört.'
+                        : 'Alle fangen gleichzeitig an zu trinken. Aufhören darf man erst, wenn die Person davor aufhört.'],
+                2:  ['Du verteilst', 'Verteile {NS:2} an wen du willst.'],
+                3:  ['Ich', 'Du bist selbst dran: {NS:3}.'],
+                4:  ['Boden 👇', 'Alle berühren den Boden. Wer zuletzt unten ist, {T} {NS:2}.'],
+                5:  ['Daumen 👍', 'Du bist Daumen-Meister: Wenn du unauffällig den Daumen auf den Tisch legst, machen alle mit. Der Letzte {T} {NS:2}. Gilt bis zur nächsten 5.'],
+                6:  ['Himmel ☝️', 'Alle zeigen nach oben. Wer zuletzt zeigt, {T} {NS:2}.'],
+                7:  ['Kategorie', 'Nenne eine Kategorie (z. B. Biersorten). Reihum Begriffe nennen – wer hängt oder wiederholt, {T} {NS:2}.'],
+                8:  ['Buddy 🤝', 'Wähle einen Buddy. Immer wenn du trinken musst, muss dein Buddy mit – bis zur nächsten 8.'],
+                9:  ['Reim', 'Sag ein Wort. Reihum wird gereimt – wer hängt, {T} {NS:2}.'],
+                10: ['Regel 📜', 'Erfinde eine Regel, die bis zum Ende gilt. Wer sie bricht, {T} {NS:1}.'],
+                B:  ['Fragenmeister ❓', 'Wer eine deiner Fragen beantwortet, {T} {NS:1}. Gilt bis zum nächsten Buben.'],
+                D:  ['Ich hab noch nie', 'Sag „Ich hab noch nie …“ – wer’s schon getan hat, {T} {NS:1}.'],
+                K:  ['König 👑', cup],
+            };
+        }
+
+        const $ = id => document.getElementById(id);
+        let deck = [], kings = 0, busy = false;
+
+        function newDeck() {
+            deck = DG.shuffle(RANKS.flatMap(r => SUITS.map(([s, red]) => ({ r, s, red }))));
+            kings = 0;
+            $('pcard').classList.remove('flipped');
+            $('rule').innerHTML = '<h2>Kartenkönig</h2><p>Neu gemischt! Reihum zieht jede Person eine Karte.</p>';
+            $('draw').disabled = false;
+            $('draw').textContent = 'Karte ziehen';
+            stats();
+        }
+        function stats() {
+            $('left').textContent = `${deck.length} Karten übrig`;
+            $('kings').textContent = 'Könige: ' + '♚'.repeat(kings) + '♔'.repeat(4 - kings);
+        }
+        function ruleHtml(r) {
+            const [title, text] = rules()[r];
+            return `<h2>${DG.esc(title)}</h2><p>${DG.fill(DG.esc(text))}</p>`;
+        }
+        function renderTable() {
+            const R = rules();
+            $('ruleTable').innerHTML = RANKS.map(r => `<tr><td>${r}</td><td><b>${DG.esc(R[r][0])}</b><br>${DG.fill(DG.esc(R[r][1]))}</td></tr>`).join('');
+        }
+
+        function draw() {
+            if (busy || !deck.length) return;
+            DG.audio();
+            busy = true;
+            const card = deck.pop();
+            const pc = $('pcard');
+            const wasFlipped = pc.classList.contains('flipped');
+            pc.classList.remove('flipped');
+            setTimeout(() => {
+                const front = $('front');
+                front.className = 'face front-face' + (card.red ? ' red' : '');
+                front.innerHTML = `<span class="corner tl">${card.r}<br>${card.s}</span><span class="pip">${card.r === 'K' ? '👑' : card.s}</span><span class="corner br">${card.r}<br>${card.s}</span>`;
+                pc.classList.add('flipped');
+                DG.sfx.flip();
+                setTimeout(() => {
+                    let html = ruleHtml(card.r);
+                    if (card.r === 'K') {
+                        kings++;
+                        if (kings === 4) {
+                            html = DG.settings.noAlc
+                                ? '<h2>👑 DER 4. KÖNIG! 👑</h2><p>Du musst alle 3 Königs-Strafen erledigen. Spiel vorbei!</p>'
+                                : '<h2>👑 DER 4. KÖNIG! 👑</h2><p>Ab mit dem Königsbecher – auf Ex! Spiel vorbei!</p>';
+                            DG.sfx.win(); DG.vibrate([100, 50, 100]);
+                        } else {
+                            html += `<p class="muted small" style="margin-top:6px">${kings}. König von 4</p>`;
+                        }
+                    }
+                    $('rule').innerHTML = html;
+                    stats();
+                    if (!deck.length || kings === 4) {
+                        $('draw').disabled = true;
+                        $('draw').textContent = kings === 4 ? 'Spiel vorbei 👑' : 'Stapel leer';
+                    }
+                    busy = false;
+                }, 350);
+            }, wasFlipped ? 450 : 0);
+        }
+
+        DG.topbar('Kartenkönig', renderTable);
+        $('draw').addEventListener('click', draw);
+        $('restart').addEventListener('click', newDeck);
+        renderTable();
+        newDeck();
+        $('rule').innerHTML = '<h2>Kartenkönig</h2><p>Reihum zieht jede Person eine Karte. Jede Karte hat eine Regel. Wer den 4. König zieht, verliert!</p>';
+    })();
+    </script>
+</body>
+</html>

@@ -4,725 +4,87 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
-    <title>Trink-Roulette</title>
+    <title>Drunkgame</title>
+    <link rel="stylesheet" href="shared.css">
     <style>
-        :root {
-            --primary: #ff4757;
-            --secondary: #2ed573;
-            --accent: #eccc68;
-            --dark: #1a1a1a;
-            --card: #2c2c2c;
-            --card-2: #3d3d3d;
-            --muted: #9a9a9a;
-            --light: #f1f2f6;
+        .hero { text-align: center; padding: 28px 16px 10px; }
+        .hero h1 { margin: 0; font-size: 2.2rem; color: var(--primary); }
+        .hero p { margin: 6px 0 0; color: var(--muted); }
+        .settings { display: flex; justify-content: center; gap: 8px; margin: 16px 0 22px; flex-wrap: wrap; }
+        .games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .game {
+            display: flex; flex-direction: column; justify-content: space-between;
+            text-decoration: none; color: white; border-radius: 18px; padding: 16px 14px;
+            min-height: 150px; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+            transition: transform 0.12s;
         }
-
-        * { box-sizing: border-box; }
-
-        body {
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            background-color: var(--dark);
-            color: var(--light);
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            touch-action: manipulation; /* kein Doppeltipp-Zoom auf Buttons */
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
-        button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-        /* Header */
-        header {
-            width: 100%;
-            max-width: 500px;
-            padding: 15px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-        header h1 { margin: 0; color: var(--primary); font-size: 1.2rem; white-space: nowrap; }
-        .header-btns { display: flex; gap: 6px; }
-
-        .pill-btn {
-            padding: 8px 12px;
-            background: var(--card);
-            border: 1px solid #444;
-            color: white;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            white-space: nowrap;
-        }
-        .pill-btn.on { background: var(--secondary); border-color: var(--secondary); color: #102a1a; font-weight: 600; }
-
-        .main-container {
-            width: 100%;
-            max-width: 500px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 0 16px 24px;
-        }
-
-        /* Ergebnis */
-        #result-display {
-            width: 100%;
-            background: var(--card);
-            border-radius: 15px;
-            padding: 15px;
-            text-align: center;
-            min-height: 110px;
-            margin-bottom: 20px;
-            border-bottom: 4px solid var(--primary);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-        #result-display.pop { animation: pop 0.45s ease; }
-        #result-display.shake { animation: shake 0.4s ease; border-bottom-color: var(--accent); }
-        @keyframes pop { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
-        @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-7px); } 40%,80% { transform: translateX(7px); } }
-
-        .winner-name { font-size: 1.8rem; color: var(--accent); font-weight: bold; display: block; overflow-wrap: anywhere; }
-        .challenge-text { font-size: 1.1rem; line-height: 1.4; margin-top: 6px; }
-        .challenge-text b { color: var(--accent); }
-        .challenge-text .amount { color: var(--primary); font-weight: bold; white-space: nowrap; }
-        .hint { color: var(--muted); }
-
-        /* Rad */
-        .wheel-section { position: relative; margin-bottom: 4px; }
-        #wheel-container {
-            position: relative;
-            width: min(85vw, 350px);
-            height: min(85vw, 350px);
-        }
-        #canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-            border-radius: 50%;
-            border: 8px solid #333;
-            will-change: transform;
-        }
-        #pointer {
-            position: absolute;
-            top: -10px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 0; height: 0;
-            border-left: 15px solid transparent;
-            border-right: 15px solid transparent;
-            border-top: 30px solid var(--primary);
-            z-index: 10;
-            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5));
-        }
-
-        #spinBtn {
-            width: 100%;
-            padding: 18px;
-            background: linear-gradient(45deg, var(--secondary), #26af5f);
-            border: none;
-            border-radius: 15px;
-            color: white;
-            font-size: 1.4rem;
-            font-weight: bold;
-            margin: 20px 0;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-        }
-
-        /* Einstellungen */
-        .panel {
-            width: 100%;
-            background: var(--card);
-            border-radius: 15px;
-            padding: 15px;
-            margin-bottom: 15px;
-        }
-        .panel h2 { margin: 0 0 10px; font-size: 0.95rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-
-        .segmented { display: flex; background: var(--card-2); border-radius: 10px; padding: 3px; gap: 3px; }
-        .segmented button {
-            flex: 1;
-            padding: 10px 4px;
-            background: none;
-            border: none;
-            color: var(--light);
-            border-radius: 8px;
-            font-size: 0.9rem;
-        }
-        .segmented button.active { background: var(--primary); font-weight: bold; }
-
-        .toggle-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 12px;
-            gap: 10px;
-            font-size: 0.95rem;
-        }
-        .switch { position: relative; width: 50px; height: 28px; flex-shrink: 0; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .switch span {
-            position: absolute; inset: 0;
-            background: #555; border-radius: 28px; transition: background 0.2s;
-        }
-        .switch span::before {
-            content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
-            background: white; border-radius: 50%; transition: transform 0.2s;
-        }
-        .switch input:checked + span { background: var(--secondary); }
-        .switch input:checked + span::before { transform: translateX(22px); }
-        .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-        /* Spieler */
-        .input-group { display: flex; gap: 8px; margin-bottom: 15px; }
-        #nameInput {
-            flex: 1;
-            min-width: 0;
-            padding: 12px;
-            border-radius: 10px;
-            border: none;
-            background: #444;
-            color: white;
-            font-size: 16px; /* verhindert Auto-Zoom auf iPhones */
-        }
-        .add-btn {
-            background: var(--secondary);
-            color: white;
-            border: none;
-            padding: 0 20px;
-            border-radius: 10px;
-            font-weight: bold;
-            font-size: 1.2rem;
-        }
-        .player-list { max-height: 260px; overflow-y: auto; }
-        .player-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px;
-            background: var(--card-2);
-            margin-bottom: 5px;
-            border-radius: 8px;
-            gap: 8px;
-        }
-        .player-item .rank { width: 1.6em; color: var(--muted); flex-shrink: 0; }
-        .player-item .pname { flex: 1; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .player-item .score { color: var(--accent); white-space: nowrap; }
-        .remove-btn { background: none; border: none; color: var(--primary); font-size: 1.2rem; padding: 0 4px; }
-        .empty { color: var(--muted); text-align: center; padding: 10px 0; }
-
-        .reset-btn {
-            width: 100%;
-            margin-top: 10px;
-            padding: 10px;
-            background: none;
-            border: 1px solid #555;
-            color: var(--light);
-            border-radius: 10px;
-            font-size: 0.9rem;
-        }
-        .reset-btn.confirm { border-color: var(--primary); color: var(--primary); font-weight: bold; }
-
-        footer { color: #666; font-size: 0.75rem; text-align: center; padding: 0 16px 20px; }
+        .game:active { transform: scale(0.97); }
+        .game .icon { font-size: 2.2rem; }
+        .game h2 { margin: 8px 0 4px; font-size: 1.1rem; }
+        .game p { margin: 0; font-size: 0.82rem; opacity: 0.9; line-height: 1.3; }
+        .game.wide { grid-column: span 2; min-height: 120px; }
+        .g1 { background: linear-gradient(135deg, #ff4757, #b3122a); }
+        .g2 { background: linear-gradient(135deg, #a55eea, #5f27cd); }
+        .g3 { background: linear-gradient(135deg, #1e90ff, #0a5bb5); }
+        .g4 { background: linear-gradient(135deg, #2ed573, #138a46); }
+        .g5 { background: linear-gradient(135deg, #e1b12c, #b3761b); }
+        .g6 { background: linear-gradient(135deg, #3d3d3d, #111); border: 1px solid #555; }
     </style>
 </head>
 <body>
-
-    <header>
-        <h1 id="title">🍻 Trink-Roulette</h1>
-        <div class="header-btns">
-            <button class="pill-btn" id="sfxBtn" type="button">🔊 Sound</button>
-            <button class="pill-btn" id="musicBtn" type="button">🎵 Musik</button>
-        </div>
-    </header>
-
-    <main class="main-container">
-
-        <div id="result-display" aria-live="polite">
-            <div class="hint">Füge mindestens 2 Spieler hinzu und dreh das Rad!</div>
+    <div class="wrap">
+        <div class="hero">
+            <h1 id="title">🍻 Drunkgame</h1>
+            <p>Party-Spiele fürs Handy · Wähl ein Spiel</p>
         </div>
 
-        <div class="wheel-section">
-            <div id="pointer"></div>
-            <div id="wheel-container">
-                <canvas id="canvas"></canvas>
-            </div>
+        <div class="settings">
+            <button class="pill-btn" id="alcBtn" type="button"></button>
+            <button class="pill-btn" id="sfxBtn" type="button"></button>
         </div>
 
-        <button id="spinBtn" type="button">JETZT DREHEN!</button>
-
-        <section class="panel">
-            <h2>Spieler</h2>
-            <form class="input-group" id="addForm">
-                <input type="text" id="nameInput" placeholder="Name..." maxlength="20" autocomplete="off" enterkeyhint="done">
-                <button class="add-btn" id="addBtn" type="submit" aria-label="Spieler hinzufügen">+</button>
-            </form>
-            <div id="playerList" class="player-list"></div>
-            <button class="reset-btn" id="resetBtn" type="button">🔄 Neue Runde (Punkte auf 0)</button>
-        </section>
-
-        <section class="panel">
-            <h2>Stufe</h2>
-            <div class="segmented" id="levelPicker">
-                <button type="button" data-level="1">😌 Chill</button>
-                <button type="button" data-level="2">🎉 Party</button>
-                <button type="button" data-level="3">🔥 Eskalation</button>
-            </div>
-            <label class="toggle-row">
-                <span>🥤 Ohne Alkohol <small class="hint">(Strafpunkte statt Schlucke)</small></span>
-                <span class="switch"><input type="checkbox" id="noAlcToggle"><span></span></span>
-            </label>
-        </section>
-    </main>
-
+        <nav class="games">
+            <a class="game g1 wide" href="roulette.html">
+                <span class="icon">🎡</span>
+                <div><h2>Trink-Roulette</h2><p>Rad drehen, wen’s trifft, bekommt eine Aufgabe. Mit Rangliste.</p></div>
+            </a>
+            <a class="game g2" href="nie.html">
+                <span class="icon">🙊</span>
+                <div><h2>Ich hab noch nie</h2><p>Wer’s schon getan hat, muss ran.</p></div>
+            </a>
+            <a class="game g3" href="wop.html">
+                <span class="icon">😇😈</span>
+                <div><h2>Wahrheit oder Pflicht</h2><p>Der Klassiker, reihum.</p></div>
+            </a>
+            <a class="game g4" href="eher.html">
+                <span class="icon">👉</span>
+                <div><h2>Wer würde eher</h2><p>Alle zeigen gleichzeitig.</p></div>
+            </a>
+            <a class="game g5" href="koenig.html">
+                <span class="icon">👑</span>
+                <div><h2>Kartenkönig</h2><p>Karte ziehen, jede Karte eine Regel.</p></div>
+            </a>
+            <a class="game g6 wide" href="bombe.html">
+                <span class="icon">💣</span>
+                <div><h2>Bombe</h2><p>Begriff nennen, Handy weitergeben – bei wem’s knallt, der verliert.</p></div>
+            </a>
+        </nav>
+    </div>
     <footer>Trinkt verantwortungsvoll · Wasser zwischendurch hilft 💧</footer>
 
-<script>
-(() => {
-    'use strict';
-
-    /* ---------- Aufgaben ----------
-       [Stufe, Text, Wertung, nurMitAlkohol]
-       Platzhalter: {name} Gewinner, {other} zufälliger anderer Spieler,
-                    {NS} "3 Schlucke" / "3 Strafpunkte", {T} trinkt/kassiert, {TP} trinken/kassieren
-       Wertung: 'w' Gewinner bekommt n, 'o' anderer bekommt n, 'b' beide, 0 = wird nicht gezählt */
-    const CHALLENGES = [
-        // 1 – Chill
-        [1, '{name} {T} {NS}.', 'w'],
-        [1, '{name} verteilt {NS} – an wen, ist egal.', 0],
-        [1, '{name} und {other} {TP} je {NS}. Ihr seid jetzt Buddys!', 'b'],
-        [1, 'Alle Brillenträger {TP} {NS}.', 0],
-        [1, 'Alle außer {name} {TP} {NS}.', 0],
-        [1, '{name} erzählt einen Witz. Lacht keiner: {NS}.', 0],
-        [1, '{name} reimt 3 Wörter auf „Party“ – sonst {NS}.', 0],
-        [1, '{name} nennt 5 Automarken in 10 Sekunden – sonst {NS}.', 0],
-        [1, 'Der/die Jüngste am Tisch {T} {NS}.', 0],
-        [1, 'Wer zuletzt aufs Handy geschaut hat, {T} {NS}.', 0],
-        [1, 'Glück gehabt, {name}! Stattdessen {T} {other} {NS}.', 'o'],
-        [1, '{name} ist Fragenmeister bis zum nächsten Dreh: Wer eine Frage von {name} beantwortet, {T} {NS}.', 0],
-        [1, 'Kategorien! {name} wählt ein Thema, reihum werden Begriffe genannt. Wer hängt, {T} {NS}.', 0],
-        [1, 'Daumen-Meister: Wenn {name} unauffällig den Daumen auf den Tisch legt, machen alle mit. Der Letzte {T} {NS}.', 0],
-        [1, 'Alle, die heute schon Sport gemacht haben, {TP} {NS}.', 0],
-        // 2 – Party
-        [2, '{name} {T} {NS} – ohne Hände!', 'w', true],
-        [2, '{name} steht auf einem Bein und {T} {NS}.', 'w'],
-        [2, '{name} macht 5 Liegestütze – oder {T} {NS}.', 0],
-        [2, 'Bis zum nächsten Dreh sagt niemand „Ja“ oder „Nein“. Jeder Fehler: {NS}.', 0],
-        [2, '{name} und {other} tauschen die Plätze.', 0],
-        [2, 'Alle Singles {TP} {NS}.', 0],
-        [2, 'Wasserfall! {name} fängt an zu trinken, alle machen mit – aufhören darf man erst, wenn der linke Nachbar aufhört.', 0, true],
-        [2, '{name} imitiert jemanden aus der Runde. Wer’s zuerst errät, verteilt {NS}.', 0],
-        [2, 'Schere-Stein-Papier: {name} gegen {other}. Verlierer {T} {NS}.', 0],
-        [2, '{name} erzählt eine peinliche Geschichte – oder {T} {NS}.', 0],
-        [2, 'Ich hab noch nie … {name} startet. Wer’s schon getan hat, {T} {NS}.', 0],
-        [2, 'Wer würde eher …? {name} stellt die Frage, alle zeigen gleichzeitig. Wer die meisten Finger abbekommt, {T} {NS}.', 0],
-        [2, '{name} spricht bis zum nächsten Dreh mit Akzent. Jeder Fehler: {NS}.', 0],
-        [2, 'Doppelpack! {name} {T} {NS} – und dreht direkt nochmal.', 'w'],
-        [2, 'Regel-Macher: {name} erfindet eine Regel, die bis Spielende gilt. Wer sie bricht, {T} {NS}.', 0],
-        [2, 'Wer als Letztes die Hand hebt, {T} {NS}. JETZT!', 0],
-        // 3 – Eskalation
-        [3, 'Auf Ex, {name}!', 'w', true],
-        [3, '{name} und {other} {TP} Arm in Arm je {NS}.', 'b', true],
-        [3, 'Alle {TP} {NS}. Prost!', 0],
-        [3, '{name} zeigt das letzte Foto in der Galerie – oder {T} {NS}.', 0],
-        [3, '{name} liest die letzte gesendete Nachricht vor – oder {T} {NS}.', 0],
-        [3, '{other} gibt {name} eine Pflicht-Aufgabe. Verweigert? {NS}.', 0],
-        [3, 'Heißer Stuhl: Jeder darf {name} eine Frage stellen. Jede verweigerte Antwort: {NS}.', 0],
-        [3, '{name} ist für 3 Runden Kellner und schenkt allen nach.', 0, true],
-        [3, '{name} sucht sich jemanden aus, der {NS} {T}.', 0],
-        [3, '{name} {T} doppelt: {NS}!', 'w'],
-        [3, '{name} ruft jemanden aus der Kontaktliste an und singt „Happy Birthday“ – oder {T} {NS}.', 0],
-    ];
-
-    const SIP_RANGE = { 1: [1, 2], 2: [1, 4], 3: [2, 6] };
-
-    /* ---------- Zustand ---------- */
-    const STORE_KEY = 'trink-roulette-v1';
-    const state = { players: [], level: 2, noAlc: false, sfx: true };
-    let spinning = false;
-    let rotation = 0;          // Grad, im Uhrzeigersinn
-    let deck = [];
-    let lastChallenge = null;
-
-    function load() {
-        try {
-            const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-            if (s && Array.isArray(s.players)) {
-                state.players = s.players
-                    .filter(p => p && typeof p.name === 'string')
-                    .map((p, i) => ({ id: Number(p.id) || Date.now() + i, name: p.name.slice(0, 20), sips: Number(p.sips) || 0 }));
-                if ([1, 2, 3].includes(s.level)) state.level = s.level;
-                state.noAlc = !!s.noAlc;
-                state.sfx = s.sfx !== false;
-            }
-        } catch (e) { /* privater Modus o.ä. – egal */ }
-    }
-    function save() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ }
-    }
-
-    /* ---------- Helfer ---------- */
-    const $ = id => document.getElementById(id);
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-    const words = () => state.noAlc
-        ? { one: 'Strafpunkt', many: 'Strafpunkte', T: 'kassiert', TP: 'kassieren', icon: '⭐' }
-        : { one: 'Schluck', many: 'Schlucke', T: 'trinkt', TP: 'trinken', icon: '🍺' };
-
-    const resultEl = $('result-display');
-    function showResult(html, anim) {
-        resultEl.classList.remove('pop', 'shake');
-        resultEl.innerHTML = html;
-        void resultEl.offsetWidth; // Animation neu starten
-        if (anim) resultEl.classList.add(anim);
-    }
-    function hint(msg) {
-        showResult(`<div class="hint">${esc(msg)}</div>`, 'shake');
-        sfx.fail();
-    }
-
-    /* ---------- Sound (Web Audio, offline, keine externen Dateien) ---------- */
-    let actx = null;
-    function audio() {
-        if (!actx) {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            if (!AC) return null;
-            actx = new AC();
+    <script src="shared.js"></script>
+    <script>
+        const alcBtn = document.getElementById('alcBtn');
+        const sfxBtn = document.getElementById('sfxBtn');
+        function render() {
+            alcBtn.textContent = DG.settings.noAlc ? '🥤 Ohne Alkohol' : '🍺 Mit Alkohol';
+            alcBtn.classList.toggle('on', DG.settings.noAlc);
+            sfxBtn.textContent = DG.settings.sfx ? '🔊 Sound an' : '🔇 Sound aus';
+            document.getElementById('title').textContent = DG.settings.noAlc ? '🥤 Partygame' : '🍻 Drunkgame';
         }
-        if (actx.state === 'suspended') actx.resume();
-        return actx;
-    }
-    function tone(freq, dur, type = 'square', vol = 0.08, when = 0, dest) {
-        const ctx = audio(); if (!ctx) return;
-        const t = ctx.currentTime + when;
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = type; o.frequency.setValueAtTime(freq, t);
-        g.gain.setValueAtTime(vol, t);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        o.connect(g).connect(dest || ctx.destination);
-        o.start(t); o.stop(t + dur + 0.02);
-    }
-    const sfx = {
-        tick() { if (state.sfx) tone(1400, 0.025, 'square', 0.04); },
-        win()  { if (state.sfx) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, i * 0.09)); },
-        fail() { if (state.sfx) tone(160, 0.22, 'sawtooth', 0.06); },
-        add()  { if (state.sfx) tone(880, 0.08, 'sine', 0.08); },
-    };
-
-    // Kleiner, selbst erzeugter Party-Beat
-    const music = {
-        on: false, timer: null, next: 0, step: 0, out: null, noise: null,
-        BPM: 124,
-        roots: [55, 43.65, 65.41, 49], // A F C G
-        start() {
-            const ctx = audio(); if (!ctx) return false;
-            if (!this.out) {
-                this.out = ctx.createGain(); this.out.gain.value = 0.35; this.out.connect(ctx.destination);
-                const buf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
-                const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-                this.noise = buf;
-            }
-            this.on = true; this.next = ctx.currentTime + 0.05; this.step = 0;
-            this.timer = setInterval(() => this.schedule(), 25);
-            return true;
-        },
-        stop() { this.on = false; clearInterval(this.timer); this.timer = null; },
-        schedule() {
-            const stepDur = 60 / this.BPM / 4;
-            while (this.next < actx.currentTime + 0.12) { this.play(this.step, this.next); this.next += stepDur; this.step = (this.step + 1) % 64; }
-        },
-        play(s, t) {
-            const i = s % 16, bar = Math.floor(s / 16);
-            if (i % 4 === 0) this.kick(t);
-            if (i % 4 === 2) this.hat(t, 0.12, 0.05);
-            else if (i % 2 === 1) this.hat(t, 0.05, 0.03);
-            if (i === 4 || i === 12) this.clap(t);
-            if (i % 4 === 2 || i === 15) this.bass(this.roots[bar] * (i === 15 ? 2 : 1), t);
-        },
-        kick(t) {
-            const o = actx.createOscillator(), g = actx.createGain();
-            o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-            g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-            o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.3);
-        },
-        noiseHit(t, vol, dur, type, freq) {
-            const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
-            src.buffer = this.noise; f.type = type; f.frequency.value = freq;
-            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-            src.connect(f).connect(g).connect(this.out); src.start(t); src.stop(t + dur + 0.02);
-        },
-        hat(t, vol, dur) { this.noiseHit(t, vol, dur, 'highpass', 7000); },
-        clap(t) { this.noiseHit(t, 0.35, 0.15, 'bandpass', 1500); },
-        bass(freq, t) {
-            const o = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
-            o.type = 'sawtooth'; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = 600;
-            g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-            o.connect(f).connect(g).connect(this.out); o.start(t); o.stop(t + 0.22);
-        },
-    };
-    document.addEventListener('visibilitychange', () => {
-        if (!actx) return;
-        if (document.hidden) { if (music.on) music.stop(), music.wasOn = true; actx.suspend(); }
-        else { actx.resume(); if (music.wasOn) { music.wasOn = false; music.start(); } }
-    });
-
-    /* ---------- Rad ---------- */
-    const canvas = $('canvas');
-    const ctx = canvas.getContext('2d');
-    let size = 0;
-
-    function resizeCanvas() {
-        const css = canvas.clientWidth;
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
-        const px = Math.round(css * dpr);
-        if (px && px !== size) { size = px; canvas.width = canvas.height = px; }
-        drawWheel();
-    }
-
-    function fitText(text, maxW) {
-        if (ctx.measureText(text).width <= maxW) return text;
-        let t = text;
-        while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-        return t + '…';
-    }
-
-    function drawWheel(highlight = -1) {
-        if (!size) return;
-        const R = size / 2, n = state.players.length;
-        ctx.clearRect(0, 0, size, size);
-        if (!n) {
-            ctx.fillStyle = '#2c2c2c'; ctx.beginPath(); ctx.arc(R, R, R, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#777'; ctx.font = `${size * 0.05}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText('Noch keine Spieler', R, R);
-            return;
-        }
-        const arc = (Math.PI * 2) / n;
-        const chord = arc * R * 0.6;
-        const fontPx = Math.max(size * 0.03, Math.min(size * 0.055, chord * 0.55));
-        state.players.forEach((p, i) => {
-            ctx.beginPath();
-            ctx.fillStyle = `hsl(${(i * 360) / n}, 65%, ${i === highlight ? 62 : 48}%)`;
-            ctx.moveTo(R, R); ctx.arc(R, R, R, i * arc, (i + 1) * arc); ctx.closePath(); ctx.fill();
-            if (n > 1) { ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = size * 0.004; ctx.stroke(); }
-            ctx.save();
-            ctx.translate(R, R); ctx.rotate(i * arc + arc / 2);
-            ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-            ctx.fillStyle = 'white'; ctx.font = `bold ${fontPx}px system-ui, sans-serif`;
-            ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = size * 0.006;
-            ctx.fillText(fitText(p.name, R * 0.7), R * 0.9, 0);
-            ctx.restore();
-        });
-        // Nabe
-        ctx.beginPath(); ctx.fillStyle = '#333'; ctx.arc(R, R, R * 0.11, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.fillStyle = '#ff4757'; ctx.arc(R, R, R * 0.05, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // Welches Segment liegt unter dem Zeiger (oben = 270° im Canvas)?
-    function indexAt(deg) {
-        const n = state.players.length;
-        const a = (((270 - deg) % 360) + 360) % 360;
-        return Math.floor(a / (360 / n)) % n;
-    }
-
-    /* ---------- Aufgaben ziehen (ohne direkte Wiederholung) ---------- */
-    function pool() {
-        return CHALLENGES.filter(c => c[0] <= state.level && !(state.noAlc && c[3]));
-    }
-    function drawChallenge() {
-        if (!deck.length) {
-            deck = pool().slice();
-            for (let i = deck.length - 1; i > 0; i--) { const j = rand(0, i); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-            if (deck.length > 1 && deck[deck.length - 1] === lastChallenge) deck.unshift(deck.pop());
-        }
-        lastChallenge = deck.pop();
-        return lastChallenge;
-    }
-
-    function resolve(winner) {
-        const [, text, scoring] = drawChallenge();
-        const others = state.players.filter(p => p.id !== winner.id);
-        const other = others[rand(0, others.length - 1)];
-        const [lo, hi] = SIP_RANGE[state.level];
-        let n = rand(lo, hi);
-        if (text.includes('doppelt')) n = Math.min(n * 2, 8);
-        if (text.startsWith('Auf Ex')) n = 5;
-        const w = words();
-        const amount = `<span class="amount">${n} ${n === 1 ? w.one : w.many}</span>`;
-        const html = text
-            .replace(/\{name\}/g, `<b>${esc(winner.name)}</b>`)
-            .replace(/\{other\}/g, `<b>${esc(other.name)}</b>`)
-            .replace(/\{NS\}/g, amount)
-            .replace(/\{TP\}/g, w.TP)
-            .replace(/\{T\}/g, w.T);
-        if (scoring === 'w' || scoring === 'b') winner.sips += n;
-        if (scoring === 'o' || scoring === 'b') other.sips += n;
-        return html;
-    }
-
-    /* ---------- Drehen ---------- */
-    function setLocked(locked) {
-        spinning = locked;
-        $('spinBtn').disabled = locked;
-        $('nameInput').disabled = locked;
-        $('addBtn').disabled = locked;
-        $('resetBtn').disabled = locked;
-        document.querySelectorAll('#levelPicker button, #noAlcToggle').forEach(b => b.disabled = locked);
-        renderPlayers();
-    }
-
-    function spin() {
-        if (spinning) return;
-        if (state.players.length < 2) return hint('Mindestens 2 Spieler nötig – trag unten Namen ein! 👇');
-        audio();
-        setLocked(true);
-        drawWheel();
-        showResult('<div class="hint">Das Rad dreht sich … 🤞</div>');
-
-        const start = rotation;
-        const delta = 360 * 5 + Math.random() * 360;
-        const dur = 4500;
-        const t0 = performance.now();
-        let lastIdx = indexAt(start);
-
-        function frame(now) {
-            const p = Math.min(1, (now - t0) / dur);
-            const e = 1 - Math.pow(1 - p, 4); // ease-out
-            rotation = start + delta * e;
-            canvas.style.transform = `rotate(${rotation}deg)`;
-            const idx = indexAt(rotation);
-            if (idx !== lastIdx) { lastIdx = idx; sfx.tick(); }
-            if (p < 1) requestAnimationFrame(frame);
-            else finish();
-        }
-        requestAnimationFrame(frame);
-    }
-
-    function finish() {
-        rotation %= 360;
-        canvas.style.transform = `rotate(${rotation}deg)`;
-        const idx = indexAt(rotation);
-        const winner = state.players[idx];
-        const html = resolve(winner);
-        save();
-        setLocked(false);
-        drawWheel(idx);
-        showResult(`<span class="winner-name">${esc(winner.name)}</span><div class="challenge-text">${html}</div>`, 'pop');
-        sfx.win();
-        if (navigator.vibrate) navigator.vibrate(60);
-    }
-
-    /* ---------- Spielerliste ---------- */
-    function renderPlayers() {
-        const list = $('playerList');
-        const w = words();
-        if (!state.players.length) {
-            list.innerHTML = '<div class="empty">Noch keine Spieler</div>';
-            return;
-        }
-        const sorted = [...state.players].sort((a, b) => b.sips - a.sips);
-        const medals = ['🥇', '🥈', '🥉'];
-        list.innerHTML = sorted.map((p, i) => `
-            <div class="player-item">
-                <span class="rank">${p.sips > 0 && medals[i] ? medals[i] : i + 1 + '.'}</span>
-                <span class="pname">${esc(p.name)}</span>
-                <span class="score">${p.sips} ${w.icon}</span>
-                <button class="remove-btn" type="button" data-id="${p.id}" aria-label="${esc(p.name)} entfernen" ${spinning ? 'disabled' : ''}>✕</button>
-            </div>`).join('');
-    }
-
-    function render() { renderPlayers(); drawWheel(); }
-
-    function addPlayer(e) {
-        e.preventDefault();
-        if (spinning) return;
-        const input = $('nameInput');
-        const name = input.value.trim().replace(/\s+/g, ' ').slice(0, 20);
-        if (!name) return;
-        if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-            return hint(`„${name}“ spielt schon mit.`);
-        }
-        state.players.push({ id: Date.now() + Math.floor(Math.random() * 1000), name, sips: 0 });
-        input.value = '';
-        save(); render(); sfx.add();
-        if (state.players.length === 2) showResult('<div class="hint">Bereit! Dreh das Rad 🎡</div>');
-    }
-
-    function removePlayer(id) {
-        if (spinning) return;
-        state.players = state.players.filter(p => p.id !== id);
-        save(); render();
-    }
-
-    /* ---------- Neue Runde (zweimal tippen) ---------- */
-    let resetTimer = null;
-    function resetScores() {
-        const btn = $('resetBtn');
-        if (!btn.classList.contains('confirm')) {
-            btn.classList.add('confirm');
-            btn.textContent = 'Sicher? Nochmal tippen zum Bestätigen';
-            resetTimer = setTimeout(() => { btn.classList.remove('confirm'); btn.textContent = '🔄 Neue Runde (Punkte auf 0)'; }, 3000);
-            return;
-        }
-        clearTimeout(resetTimer);
-        btn.classList.remove('confirm');
-        btn.textContent = '🔄 Neue Runde (Punkte auf 0)';
-        state.players.forEach(p => p.sips = 0);
-        deck = [];
-        save(); render();
-        showResult('<div class="hint">Neue Runde – alle wieder bei 0!</div>', 'pop');
-    }
-
-    /* ---------- Einstellungen ---------- */
-    function renderSettings() {
-        document.querySelectorAll('#levelPicker button').forEach(b =>
-            b.classList.toggle('active', Number(b.dataset.level) === state.level));
-        $('noAlcToggle').checked = state.noAlc;
-        $('title').textContent = state.noAlc ? '🥤 Party-Roulette' : '🍻 Trink-Roulette';
-        $('sfxBtn').classList.toggle('on', state.sfx);
-        $('sfxBtn').textContent = state.sfx ? '🔊 Sound' : '🔇 Sound';
-        $('musicBtn').classList.toggle('on', music.on);
-    }
-
-    /* ---------- Events ---------- */
-    $('spinBtn').addEventListener('click', spin);
-    $('addForm').addEventListener('submit', addPlayer);
-    $('playerList').addEventListener('click', e => {
-        const b = e.target.closest('.remove-btn');
-        if (b) removePlayer(Number(b.dataset.id));
-    });
-    $('resetBtn').addEventListener('click', resetScores);
-    $('levelPicker').addEventListener('click', e => {
-        const b = e.target.closest('button');
-        if (!b || spinning) return;
-        state.level = Number(b.dataset.level); deck = [];
-        save(); renderSettings();
-    });
-    $('noAlcToggle').addEventListener('change', e => {
-        state.noAlc = e.target.checked; deck = [];
-        save(); renderSettings(); renderPlayers();
-    });
-    $('sfxBtn').addEventListener('click', () => {
-        state.sfx = !state.sfx; save(); renderSettings();
-        if (state.sfx) sfx.add();
-    });
-    $('musicBtn').addEventListener('click', () => {
-        if (music.on) music.stop(); else music.start();
-        renderSettings();
-    });
-    window.addEventListener('resize', resizeCanvas);
-
-    /* ---------- Start ---------- */
-    load();
-    renderSettings();
-    renderPlayers();
-    resizeCanvas();
-    if (state.players.length >= 2) showResult('<div class="hint">Willkommen zurück! Dreh das Rad 🎡</div>');
-})();
-</script>
+        alcBtn.addEventListener('click', () => { DG.settings.noAlc = !DG.settings.noAlc; DG.saveSettings(); render(); });
+        sfxBtn.addEventListener('click', () => { DG.settings.sfx = !DG.settings.sfx; DG.saveSettings(); render(); if (DG.settings.sfx) DG.sfx.flip(); });
+        render();
+    </script>
 </body>
 </html>
