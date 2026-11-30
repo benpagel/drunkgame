@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <title>Wer würde eher</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .big-card { border-bottom-color: var(--secondary); }
+        .countdown { font-size: 5rem; font-weight: 900; color: var(--accent); line-height: 1; }
+        .countdown.go { color: var(--primary); }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="big-card" id="card">
+            <div class="label">Wer würde eher …</div>
+            <div class="text" id="text">Tippe auf „Nächste Frage“</div>
+            <div class="sub" id="rule">Alle zeigen nach dem Countdown gleichzeitig auf eine Person.</div>
+        </div>
+
+        <div class="btn-row">
+            <button class="btn ghost" id="countBtn" type="button" style="flex:0 0 40%">⏱️ 3-2-1</button>
+            <button class="btn" id="next" type="button">Nächste Frage →</button>
+        </div>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const Q = [
+            '… bei einer Zombie-Apokalypse als Erstes sterben?',
+            '… sich auf einer Party mit dem Gastgeber streiten?',
+            '… im Lotto gewinnen und alles in einem Jahr ausgeben?',
+            '… aus Versehen eine Nachricht an den Chef schicken, die nicht für ihn war?',
+            '… bei einer Castingshow mitmachen?',
+            '… nachts um 3 noch Döner holen?',
+            '… im Urlaub den Pass verlieren?',
+            '… sich ein Tattoo mit dem Namen des Partners stechen lassen?',
+            '… heimlich ein Tagebuch führen?',
+            '… berühmt werden?',
+            '… beim Kochen die Küche abfackeln?',
+            '… in einer Reality-Show landen?',
+            '… auf dem Weg nach Hause einschlafen?',
+            '… einem Fremden das Herz brechen?',
+            '… 10 Katzen haben?',
+            '… eine Weltreise ohne Plan starten?',
+            '… beim ersten Date zu spät kommen?',
+            '… als Letztes von der Party gehen?',
+            '… einen Streit anfangen, weil die Pizza falsch geschnitten ist?',
+            '… den Ex zurücknehmen?',
+            '… bei einem Horrorfilm schreien?',
+            '… in einem Escape Room alle anderen anschreien?',
+            '… morgens um 6 joggen gehen – freiwillig?',
+            '… mit dem Handy in der Hand einschlafen?',
+            '… sich bei einem Spiel ungerecht behandelt fühlen?',
+            '… Millionär werden?',
+            '… sich bei der Hochzeit danebenbenehmen?',
+            '… den Geburtstag der besten Freundin oder des besten Freundes vergessen?',
+            '… in eine Schlägerei geraten?',
+            '… heimlich die Netflix-Serie weitergucken, die man zusammen schaut?',
+            '… alleine auf ein Konzert gehen?',
+            '… eine Sekte gründen?',
+            '… beim Flirten völlig versagen?',
+            '… seine Meinung nach 5 Minuten wieder ändern?',
+            '… im Supermarkt eine Szene machen?',
+            '… nach dem ersten Bier schon lallen?',
+            '… nach Mallorca auswandern?',
+            '… in der Bahn einschlafen und an der Endstation aufwachen?',
+            '… ein Geheimnis ausplaudern?',
+            '… für Geld etwas richtig Ekliges essen?',
+        ];
+        const pile = DG.deck(() => Q);
+        const $ = id => document.getElementById(id);
+        let counting = false, current = null;
+
+        function rule() {
+            const w = DG.words();
+            return `Alle zeigen gleichzeitig. Wer die meisten Finger abbekommt, ${w.T} ${DG.amount(2)}. Bei Gleichstand ${w.TP} alle Betroffenen.`;
+        }
+        function next() {
+            if (counting) return;
+            DG.audio();
+            current = pile.draw();
+            const card = $('card');
+            card.innerHTML = `<div class="label">Wer würde eher …</div><div class="text">${DG.esc(current)}</div><div class="sub">${rule()}</div>`;
+            card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+            DG.sfx.flip();
+        }
+        function countdown() {
+            if (counting || !current) return;
+            DG.audio();
+            counting = true;
+            $('next').disabled = $('countBtn').disabled = true;
+            const card = $('card');
+            const steps = ['3', '2', '1', '👉 JETZT!'];
+            steps.forEach((s, i) => setTimeout(() => {
+                card.innerHTML = `<div class="countdown ${i === 3 ? 'go' : ''}">${s}</div>`;
+                if (i < 3) DG.sfx.tick(); else { DG.sfx.win(); DG.vibrate(100); }
+            }, i * 800));
+            setTimeout(() => {
+                card.innerHTML = `<div class="label">Wer würde eher …</div><div class="text">${DG.esc(current)}</div><div class="sub">${rule()}</div>`;
+                counting = false;
+                $('next').disabled = $('countBtn').disabled = false;
+            }, 3 * 800 + 1800);
+        }
+
+        DG.topbar('Wer würde eher', () => { if (current && !counting) { const s = $('card').querySelector('.sub'); if (s) s.innerHTML = rule(); } });
+        $('next').addEventListener('click', next);
+        $('countBtn').addEventListener('click', countdown);
+        $('rule').innerHTML = rule();
+    })();
+    </script>
+</body>
+</html>

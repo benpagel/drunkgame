@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <title>Bombe</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .bomb {
+            font-size: 7rem; text-align: center; margin: 10px 0 0; line-height: 1.1;
+            user-select: none; transition: transform 0.1s;
+        }
+        .bomb.ticking { animation: wobble var(--speed, 0.5s) infinite; }
+        @keyframes wobble { 0%,100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.06); } }
+        .big-card { border-bottom-color: #555; min-height: 170px; }
+        .big-card .text { font-size: 1.35rem; }
+        body.exploded { animation: flash 0.6s ease 2; }
+        @keyframes flash { 0%,100% { background: var(--dark); } 30% { background: #ff6b00; } 60% { background: #ff4757; } }
+        .boom-text { font-size: 3rem; font-weight: 900; color: var(--primary); }
+        .fuse { height: 6px; border-radius: 3px; background: #444; overflow: hidden; margin: 0 0 18px; }
+        .fuse div { height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent), var(--primary)); transform-origin: left; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="bomb" id="bomb">💣</div>
+        <div class="fuse" aria-hidden="true"><div id="fuse"></div></div>
+
+        <div class="big-card" id="card">
+            <div class="label">So geht’s</div>
+            <div class="text">Begriff zur Kategorie nennen, dann Handy weitergeben!</div>
+            <div class="sub" id="rule"></div>
+        </div>
+
+        <button class="btn red" id="start" type="button">💣 Bombe scharf machen</button>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const CATS = [
+            'Automarken', 'Biersorten', 'Länder in Europa', 'Hauptstädte', 'Obst & Gemüse', 'Tiere im Zoo',
+            'Fußballvereine', 'Disney-Filme', 'Dinge im Badezimmer', 'Rapper', 'Cocktails', 'Superhelden',
+            'Pizzabeläge', 'Sportarten', 'Berufe', 'Süßigkeiten', 'Streaming-Serien', 'Marken im Supermarkt',
+            'Dinge, die man im Urlaub vergisst', 'Wörter mit „Sch“', 'Brettspiele', 'Musikinstrumente',
+            'Deutsche Städte', 'Promis mit M', 'Apps auf dem Handy', 'Dinge im Kühlschrank', 'Tanzstile',
+            'Ausreden fürs Zuspätkommen', 'Schimpfwörter, die man der Oma sagen kann', 'Dinge, die rot sind',
+            'Kleidungsstücke', 'Fast-Food-Ketten', 'Körperteile', 'Feiertage', 'Getränke ohne Alkohol',
+        ];
+        const pile = DG.deck(() => CATS);
+        const $ = id => document.getElementById(id);
+        let running = false, endAt = 0, total = 0, tickTimer = null, raf = 0;
+
+        function rule() { return `Wer die Bombe hält, wenn sie explodiert, ${DG.words().T} ${DG.amount(3)}.`; }
+
+        function start() {
+            if (running) return;
+            DG.audio();
+            running = true;
+            document.body.classList.remove('exploded');
+            const cat = pile.draw();
+            $('card').innerHTML = `<div class="label">Kategorie</div><div class="text">${DG.esc(cat)}</div><div class="sub">Begriff nennen → weitergeben! Kein Begriff doppelt.</div>`;
+            $('start').disabled = true;
+            $('start').textContent = '⏳ Tick, tack …';
+            $('bomb').textContent = '💣';
+            total = DG.rand(15, 45) * 1000; // geheime Zündzeit
+            endAt = performance.now() + total;
+            $('bomb').classList.add('ticking');
+            tick();
+            fuse();
+        }
+
+        // Ticken wird schneller, je näher die Explosion – aber nie ganz verraten
+        function tick() {
+            const left = endAt - performance.now();
+            if (left <= 0) return explode();
+            DG.sfx.tick();
+            const frac = Math.max(0, left / total);
+            const interval = 150 + 650 * frac + Math.random() * 80;
+            $('bomb').style.setProperty('--speed', (interval / 1000 * 1.6) + 's');
+            tickTimer = setTimeout(tick, Math.min(interval, left));
+        }
+        // Zündschnur ist bewusst ungenau, damit niemand die Zeit ablesen kann
+        function fuse() {
+            const p = 1 - (endAt - performance.now()) / total;
+            const fake = Math.min(0.95, p * 0.8 + Math.sin(p * 20) * 0.03);
+            $('fuse').style.transform = `scaleX(${1 - fake})`;
+            if (running) raf = requestAnimationFrame(fuse);
+        }
+
+        function explode() {
+            running = false;
+            clearTimeout(tickTimer); cancelAnimationFrame(raf);
+            $('fuse').style.transform = 'scaleX(0)';
+            $('bomb').classList.remove('ticking');
+            $('bomb').textContent = '💥';
+            document.body.classList.add('exploded');
+            DG.sfx.boom(); DG.vibrate([300, 100, 300]);
+            $('card').innerHTML = `<div class="boom-text">BOOM!</div><div class="sub">${rule()}</div>`;
+            $('start').textContent = '💣 Nochmal';
+            setTimeout(() => { $('start').disabled = false; $('fuse').style.transform = 'scaleX(1)'; }, 1500);
+        }
+
+        DG.topbar('Bombe', () => { if (!running) $('rule') && ($('rule').innerHTML = rule()); });
+        $('rule').innerHTML = rule();
+        $('start').addEventListener('click', start);
+        document.addEventListener('visibilitychange', () => {
+            // Tab im Hintergrund: Bombe entschärfen, damit nichts unbemerkt explodiert
+            if (document.hidden && running) {
+                running = false; clearTimeout(tickTimer); cancelAnimationFrame(raf);
+                $('bomb').classList.remove('ticking');
+                $('card').innerHTML = '<div class="label">Pausiert</div><div class="text">Bombe entschärft – App war im Hintergrund.</div>';
+                $('start').disabled = false; $('start').textContent = '💣 Neu starten';
+            }
+        });
+    })();
+    </script>
+</body>
+</html>
