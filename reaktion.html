@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Reaktions-Duell</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        html, body { height: 100%; overflow: hidden; }
+        body { display: block; }
+        .arena { position: fixed; inset: 0; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
+        .half {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+            background: #2c2c2c; transition: background 0.08s; touch-action: none; padding: 10px; gap: 6px;
+        }
+        .half.top { transform: rotate(180deg); }
+        .half .name { font-size: 1.1rem; opacity: 0.85; font-weight: 600; }
+        .half .msg { font-size: clamp(1.8rem, 9vw, 3.2rem); font-weight: 900; line-height: 1.1; }
+        .half .sub { font-size: 1rem; opacity: 0.9; }
+        .half.wait { background: #5c1620; }
+        .half.decoy { background: #d35400; }
+        .half.go { background: #19b45a; }
+        .half.win { background: #138a46; }
+        .half.lose { background: #8e1b28; }
+        .mid {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 8px 12px; background: #111; border-top: 2px solid #333; border-bottom: 2px solid #333;
+        }
+        .mid .sc { font-size: 1.3rem; font-weight: 800; min-width: 2.5em; text-align: center; }
+        .mid .sc.top { transform: rotate(180deg); }
+        .mid .btn { padding: 12px; font-size: 1.05rem; width: auto; flex: 1; }
+        .mid a { text-decoration: none; padding: 10px; background: var(--card); border-radius: 12px; }
+        .setup { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .setup .panel { width: 100%; max-width: 420px; }
+        .setup select { width: 100%; padding: 12px; border-radius: 10px; background: #444; color: white; border: none; font-size: 16px; margin-bottom: 10px; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="arena">
+        <div class="half top" id="h0"><div class="name" id="n0"></div><div class="msg" id="m0">Bereit?</div><div class="sub" id="s0"></div></div>
+        <div class="mid">
+            <a href="index.html" aria-label="Zurück zur Spieleauswahl">←</a>
+            <span class="sc top" id="sc0">0</span>
+            <button class="btn" id="goBtn" type="button">▶️ Start</button>
+            <span class="sc" id="sc1">0</span>
+            <button class="pill-btn" id="setBtn" type="button" aria-label="Spieler wählen">👥</button>
+        </div>
+        <div class="half" id="h1"><div class="name" id="n1"></div><div class="msg" id="m1">Bereit?</div><div class="sub" id="s1"></div></div>
+    </div>
+
+    <div class="setup" id="setup">
+        <div class="panel">
+            <h2>Reaktions-Duell</h2>
+            <p class="small" style="line-height:1.5">Zwei Personen, Handy liegt dazwischen. Wird dein Feld <b style="color:#2ed573">GRÜN</b>, tippe so schnell du kannst.
+                Wer zu früh tippt – auch bei <b style="color:#e67e22">ORANGE</b> – verliert!</p>
+            <label class="small muted">Oben</label>
+            <select id="p0"></select>
+            <label class="small muted">Unten</label>
+            <select id="p1"></select>
+            <button class="btn" id="okBtn" type="button">Los geht’s</button>
+        </div>
+    </div>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const DEF = ['Spieler Oben', 'Spieler Unten'];
+        let names = DEF.slice(), score = [0, 0], state = 'idle', t0 = 0, timers = [];
+
+        function fillSelects() {
+            const pl = DG.loadPlayers();
+            [0, 1].forEach(i => {
+                $('p' + i).innerHTML = `<option value="">${DEF[i]}</option>` + pl.map(n => `<option>${DG.esc(n)}</option>`).join('');
+                if (pl[i]) $('p' + i).value = pl[i];
+            });
+        }
+        const isReal = i => names[i] !== DEF[i];
+
+        function setHalf(i, cls, msg, sub = '') {
+            $('h' + i).className = 'half' + (i === 0 ? ' top' : '') + (cls ? ' ' + cls : '');
+            $('m' + i).textContent = msg;
+            $('s' + i).innerHTML = sub;
+        }
+        function both(cls, msg, sub) { setHalf(0, cls, msg, sub); setHalf(1, cls, msg, sub); }
+        function renderNames() { $('n0').textContent = names[0]; $('n1').textContent = names[1]; $('sc0').textContent = score[0]; $('sc1').textContent = score[1]; }
+        const clear = () => { timers.forEach(clearTimeout); timers = []; };
+
+        function round() {
+            if (state === 'wait' || state === 'decoy' || state === 'go') return;
+            DG.audio();
+            clear();
+            state = 'wait';
+            $('goBtn').disabled = true;
+            both('wait', 'Warten …', 'Noch nicht tippen!');
+            let goAt = 1500 + Math.random() * 3500;
+            const delay = goAt;
+            if (Math.random() < 0.3) {
+                const d = 600 + Math.random() * (delay - 900);
+                timers.push(setTimeout(() => { state = 'decoy'; both('decoy', 'NICHT!', 'Finger weg 😈'); DG.sfx.tick(); }, d));
+                timers.push(setTimeout(() => { if (state === 'decoy') { state = 'wait'; both('wait', 'Warten …', ''); } }, d + 700));
+                goAt = Math.max(goAt, d + 700 + 600 + Math.random() * 1500);
+            }
+            timers.push(setTimeout(() => {
+                state = 'go'; t0 = performance.now();
+                both('go', 'TIPP!', '');
+                DG.sfx.tick();
+            }, goAt));
+        }
+
+        function result(winner, ms, foul) {
+            clear();
+            state = 'done';
+            const loser = 1 - winner;
+            score[winner]++;
+            const n = foul ? 3 : 2;
+            setHalf(winner, 'win', '🏆 Gewonnen!', foul ? 'Der andere war zu früh' : `${Math.round(ms)} ms`);
+            setHalf(loser, 'lose', foul ? '🚫 Fehlstart!' : '🐢 Zu langsam!', `Du ${DG.settings.noAlc ? 'kassierst' : 'trinkst'} ${DG.amount(n)}`);
+            DG.sfx.win(); DG.vibrate(120);
+            if (isReal(winner)) DG.track(names[winner], 'reactWins');
+            if (isReal(loser)) { DG.track(names[loser], 'reactLosses'); DG.track(names[loser], 'sips', n); }
+            DG.countGame('reaktion');
+            renderNames();
+            $('goBtn').disabled = false;
+            $('goBtn').textContent = '🔁 Nochmal';
+        }
+
+        [0, 1].forEach(i => $('h' + i).addEventListener('pointerdown', e => {
+            e.preventDefault();
+            if (state === 'go') result(i, performance.now() - t0, false);
+            else if (state === 'wait' || state === 'decoy') { DG.sfx.fail(); result(1 - i, 0, true); }
+        }));
+
+        $('goBtn').addEventListener('click', round);
+        $('setBtn').addEventListener('click', () => { clear(); state = 'idle'; fillSelects(); $('setup').hidden = false; });
+        $('okBtn').addEventListener('click', () => {
+            names = [0, 1].map(i => $('p' + i).value || DEF[i]);
+            if (names[0] === names[1]) names[1] = DEF[1];
+            score = [0, 0];
+            $('setup').hidden = true;
+            both('', 'Bereit?', 'Start drücken');
+            $('goBtn').textContent = '▶️ Start'; $('goBtn').disabled = false;
+            renderNames();
+        });
+
+        fillSelects();
+        renderNames();
+    })();
+    </script>
+</body>
+</html>

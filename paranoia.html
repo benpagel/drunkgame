@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Paranoia</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .big-card { border-bottom-color: #8854d0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .secret { touch-action: none; cursor: pointer; }
+        .secret .hidden-q { filter: blur(14px); transition: filter 0.15s; }
+        .secret.peek .hidden-q { filter: none; }
+        .coin {
+            width: 130px; height: 130px; border-radius: 50%; margin: 0 auto 14px;
+            background: radial-gradient(circle at 35% 30%, #ffe680, #e1b12c 60%, #a37a14);
+            display: flex; align-items: center; justify-content: center; font-size: 3.2rem; font-weight: 900; color: #7a5a00;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.5);
+        }
+        .coin.spin { animation: coin 1.4s cubic-bezier(.3,.6,.4,1); }
+        @keyframes coin { 0% { transform: rotateY(0) translateY(0); } 50% { transform: rotateY(1440deg) translateY(-60px); } 100% { transform: rotateY(2880deg) translateY(0); } }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="big-card" id="card"></div>
+        <div id="actions"></div>
+
+        <section class="panel" style="margin-top:18px">
+            <h2>Spieler</h2>
+            <div id="players"></div>
+        </section>
+        <section class="panel">
+            <details>
+                <summary class="muted">Regeln</summary>
+                <p class="small" style="line-height:1.5">Das Handy geht reihum. Wer dran ist, liest die Frage <b>heimlich</b> und sagt laut einen Namen aus der Runde.
+                    Die genannte Person kann sich freikaufen, um die Münze werfen zu lassen: Bei <b>Kopf</b> wird die Frage allen vorgelesen,
+                    bei <b>Zahl</b> bleibt sie für immer geheim 🤫</p>
+            </details>
+        </section>
+    </main>
+
+    <script src="content.js"></script>
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const pile = DG.deck(() => CONTENT.paranoia.concat(DG.custom('paranoia')));
+        let players = DG.loadPlayers(), turn = -1, question = '';
+
+        function setCard(html) { const c = $('card'); c.innerHTML = html; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+        const coinRule = () => DG.settings.noAlc
+            ? `Die genannte Person darf ${DG.amount(1)} nehmen und dafür die Münze werfen.`
+            : `Die genannte Person darf ${DG.amount(1)} trinken und dafür die Münze werfen.`;
+
+        function handOver() {
+            question = pile.draw();
+            let who = 'die nächste Person';
+            if (players.length) { turn = (turn + 1) % players.length; who = players[turn]; }
+            setCard(`<div class="label">Handy weitergeben an</div><div class="text" style="color:var(--accent)">${DG.esc(who)}</div>
+                <div class="sub">Niemand sonst darf aufs Display schauen!</div>`);
+            $('actions').innerHTML = `<button class="btn purple" id="readyBtn" type="button">👀 Ich bin bereit</button>`;
+            $('readyBtn').onclick = secret;
+        }
+
+        function secret() {
+            DG.audio();
+            setCard(`<div class="secret" id="secret"><div class="label">Streng geheim 🤫</div>
+                <div class="text hidden-q">${DG.esc(question)}</div>
+                <div class="sub">Gedrückt halten zum Lesen – dann laut einen Namen sagen.</div></div>`);
+            const s = $('secret');
+            s.addEventListener('pointerdown', e => { e.preventDefault(); s.classList.add('peek'); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => s.addEventListener(ev, () => s.classList.remove('peek')));
+            s.addEventListener('contextmenu', e => e.preventDefault());
+            $('actions').innerHTML = `<button class="btn" id="namedBtn" type="button">🗣️ Name gesagt</button>`;
+            $('namedBtn').onclick = coinChoice;
+            DG.countGame('paranoia');
+        }
+
+        function coinChoice() {
+            setCard(`<div class="coin" id="coin">?</div><div class="text" style="font-size:1.2rem">Will die genannte Person wissen, worum’s ging?</div><div class="sub">${coinRule()}</div>`);
+            $('actions').innerHTML = `<div class="btn-row"><button class="btn ghost" id="skipBtn" type="button">Nö, weiter</button>
+                <button class="btn" id="flipBtn" type="button" style="background:linear-gradient(45deg,#e1b12c,#b3761b)">🪙 Münze werfen</button></div>`;
+            $('skipBtn').onclick = handOver;
+            $('flipBtn').onclick = flip;
+        }
+
+        function flip() {
+            const heads = Math.random() < 0.5;
+            const coin = $('coin');
+            coin.textContent = '🪙';
+            coin.classList.add('spin');
+            $('flipBtn').disabled = $('skipBtn').disabled = true;
+            DG.sfx.tick(); setTimeout(DG.sfx.tick, 300); setTimeout(DG.sfx.tick, 700);
+            setTimeout(() => {
+                coin.classList.remove('spin');
+                if (heads) {
+                    DG.sfx.win();
+                    setCard(`<div class="label">👑 Kopf – die Frage war:</div><div class="text">${DG.esc(question)}</div>`);
+                } else {
+                    DG.sfx.fail();
+                    setCard(`<div class="label">🔢 Zahl</div><div class="text">Bleibt für immer geheim 🤫</div>`);
+                }
+                $('actions').innerHTML = `<button class="btn purple" id="nextBtn" type="button">Nächste Runde →</button>`;
+                $('nextBtn').onclick = handOver;
+            }, 1400);
+        }
+
+        DG.topbar('Paranoia');
+        DG.playerWidget($('players'), names => { players = names; if (turn >= players.length) turn = -1; });
+        handOver();
+        $('card').classList.remove('pop');
+    })();
+    </script>
+</body>
+</html>

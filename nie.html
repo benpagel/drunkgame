@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Ich hab noch nie</title>
     <link rel="stylesheet" href="shared.css">
     <style>.big-card { border-bottom-color: var(--purple); }</style>
@@ -28,67 +34,15 @@
         <p class="muted small center" id="count"></p>
     </main>
 
+    <script src="content.js"></script>
     <script src="shared.js"></script>
     <script>
     (() => {
-        const H = 1, P = 2;
-        const CARDS = [
-            [H, '… einen ganzen Tag im Schlafanzug verbracht.'],
-            [H, '… eine Serie an einem Wochenende durchgesuchtet.'],
-            [H, '… mich auf einer Party ausgeschlossen.'],
-            [H, '… einen Film im Kino verschlafen.'],
-            [H, '… mich in einer fremden Stadt verlaufen.'],
-            [H, '… etwas vom Boden gegessen, nachdem es runtergefallen ist.'],
-            [H, '… so getan, als würde ich jemanden nicht kennen.'],
-            [H, '… einen Zug, Bus oder Flug verpasst.'],
-            [H, '… mein Handy ins Wasser fallen lassen.'],
-            [H, '… bei einem Kinderfilm geweint.'],
-            [H, '… so getan, als hätte ich ein Buch gelesen.'],
-            [H, '… vergessen, wie jemand heißt, direkt nachdem er sich vorgestellt hat.'],
-            [H, '… Karaoke gesungen.'],
-            [H, '… gegen jemanden gewonnen, der mich unterschätzt hat.'],
-            [H, '… mir selbst die Haare geschnitten.'],
-            [H, '… eine Pflanze sterben lassen.'],
-            [H, '… mit einem Promi gesprochen.'],
-            [H, '… jemandem ein Geschenk gemacht, das ich selbst bekommen hatte.'],
-            [H, '… eine Nachricht an die falsche Person geschickt.'],
-            [H, '… laut im Bus oder in der Bahn telefoniert.'],
-            [H, '… einen Tag ohne Handy verbracht.'],
-            [H, '… etwas Teures gekauft und sofort bereut.'],
-            [H, '… bei Monopoly geschummelt.'],
-            [H, '… heimlich das Essen von Mitbewohnern gegessen.'],
-            [H, '… die Schule oder Uni geschwänzt.'],
-            [H, '… mit Socken in Sandalen das Haus verlassen.'],
-            [H, '… einen Tanzkurs gemacht.'],
-            [H, '… ein Selfie mit einem Fremden gemacht.'],
-            [P, '… jemanden aus dieser Runde gestalkt.'],
-            [P, '… eine Nachricht geschrieben und sie am nächsten Tag bereut.'],
-            [P, '… auf einer Party eingeschlafen.'],
-            [P, '… mit dem Ex wieder etwas angefangen.'],
-            [P, '… ein Date abgesagt, weil ich keine Lust hatte.'],
-            [P, '… jemanden geghostet.'],
-            [P, '… über mein Alter gelogen.'],
-            [P, '… den Namen von jemandem beim Flirten vergessen.'],
-            [P, '… jemanden in dieser Runde attraktiv gefunden.'],
-            [P, '… ein Dating-Profil gehabt.'],
-            [P, '… jemanden geküsst, den ich erst am selben Abend kennengelernt habe.'],
-            [P, '… einen Filmriss gehabt.'],
-            [P, '… mich auf einer Party übergeben.'],
-            [P, '… jemanden aus Versehen mit dem falschen Namen angesprochen – beim Date.'],
-            [P, '… mich nachts aus dem Haus geschlichen.'],
-            [P, '… in einer Beziehung geflirtet.'],
-            [P, '… die Handy-Nachrichten von jemand anderem gelesen.'],
-            [P, '… jemandem ein Geheimnis weitererzählt.'],
-            [P, '… nackt geschwommen.'],
-            [P, '… eine Polizeikontrolle erlebt.'],
-            [P, '… so getan, als wäre ich krank, um nicht zur Arbeit zu müssen.'],
-            [P, '… jemanden auf Social Media blockiert, den ich im echten Leben treffe.'],
-            [P, '… einen peinlichen Rausch per Story gepostet.'],
-            [P, '… eine Nacht komplett durchgemacht und direkt zur Arbeit oder Schule.'],
-        ];
+        const CARDS = CONTENT.nie;
 
         let level = 3;
-        const pile = DG.deck(() => CARDS.filter(c => level === 3 || c[0] === level));
+        const pile = DG.deck(() => CARDS.concat(DG.custom('nie').map(t => [0, /^(…|\.\.\.)/.test(t) ? t : '… ' + t]))
+            .filter(c => level === 3 || c[0] === level || c[0] === 0));
         let seen = 0;
 
         function rule() {
@@ -107,6 +61,7 @@
             card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
             DG.sfx.flip();
             seen++;
+            DG.countGame('nie');
             document.getElementById('count').textContent = `${seen}. Karte`;
         }
 
