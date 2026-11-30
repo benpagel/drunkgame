@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Awards</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .award {
+            background: linear-gradient(160deg, #3a3520, #2c2c2c); border: 1px solid #5a4d1c; border-radius: 15px;
+            padding: 14px 10px; text-align: center; animation: pop 0.5s ease both;
+        }
+        .award .ic { font-size: 2.2rem; }
+        .award .t { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0; }
+        .award .n { font-size: 1.15rem; font-weight: 800; color: var(--accent); overflow-wrap: anywhere; }
+        .award .v { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 8px 6px; border-top: 1px solid #444; }
+        td.r { text-align: right; white-space: nowrap; color: var(--accent); }
+        .empty { text-align: center; color: var(--muted); padding: 30px 10px; line-height: 1.5; }
+        .reset-btn.confirm { border-color: var(--primary) !important; color: var(--primary); }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div id="awards"></div>
+        <section class="panel" id="tablePanel">
+            <h2>Rangliste des Abends</h2>
+            <table id="table"></table>
+        </section>
+        <section class="panel">
+            <h2>Meistgespielt</h2>
+            <table id="games"></table>
+        </section>
+        <button class="btn ghost reset-btn" id="reset" type="button">🌙 Neuer Abend (alles auf 0)</button>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const GAME_NAMES = {
+            roulette: '🎡 Trink-Roulette', nie: '🙊 Ich hab noch nie', wop: '😇 Wahrheit oder Pflicht', eher: '👉 Wer würde eher',
+            bombe: '💣 Bombe', busfahrer: '🚌 Busfahrer', maexchen: '🎲 Mäxchen', stirn: '🤔 Stirnraten',
+            reaktion: '⚡ Reaktions-Duell', paranoia: '🤫 Paranoia', party: '🎉 Party-Modus',
+        };
+
+        function roulettePlayers() {
+            try { const r = JSON.parse(localStorage.getItem('trink-roulette-v1') || 'null'); return r && Array.isArray(r.players) ? r.players : []; }
+            catch (e) { return []; }
+        }
+
+        function render() {
+            const w = DG.words();
+            const s = DG.stats();
+            const people = {};
+            const get = n => people[n] || (people[n] = { sips: 0, refused: 0, reactWins: 0, reactLosses: 0, bombs: 0, busSips: 0, roulette: 0 });
+            roulettePlayers().forEach(p => { const o = get(p.name); o.sips += Number(p.sips) || 0; o.roulette += Number(p.sips) || 0; });
+            Object.entries(s.players).forEach(([n, v]) => { const o = get(n); for (const k in v) o[k] = (o[k] || 0) + (Number(v[k]) || 0); });
+
+            const AWARDS = [
+                ['🍺', DG.settings.noAlc ? 'Punktekönig' : 'Durstigste Kehle', 'sips', v => `${v} ${v === 1 ? w.one : w.many}`],
+                ['🐔', 'Feigling des Abends', 'refused', v => `${v}× verweigert`],
+                ['⚡', 'Blitzmerker', 'reactWins', v => `${v} Duelle gewonnen`],
+                ['🐢', 'Schnarchnase', 'reactLosses', v => `${v} Duelle verloren`],
+                ['💣', 'Bombenleger', 'bombs', v => `${v}× explodiert`],
+                ['🚌', 'Busfahrer', 'busSips', v => `${v} ${v === 1 ? w.one : w.many} im Bus`],
+                ['🎡', 'Liebling des Rads', 'roulette', v => `${v} ${v === 1 ? w.one : w.many} beim Roulette`],
+            ];
+            const entries = Object.entries(people);
+            const cards = AWARDS.map(([ic, title, field, fmt]) => {
+                const max = Math.max(0, ...entries.map(([, o]) => o[field] || 0));
+                if (!max) return '';
+                const winners = entries.filter(([, o]) => o[field] === max).map(([n]) => n);
+                return `<div class="award"><div class="ic">${ic}</div><div class="t">${title}</div><div class="n">${winners.map(DG.esc).join(' & ')}</div><div class="v">${fmt(max)}</div></div>`;
+            }).filter(Boolean);
+
+            $('awards').innerHTML = cards.length
+                ? `<div class="awards">${cards.join('')}</div>`
+                : `<div class="panel empty">🏆<br>Noch keine Awards.<br>Spielt eine Runde Roulette, Wahrheit oder Pflicht, Bombe, Busfahrer oder Reaktions-Duell – mit Spielernamen!</div>`;
+
+            const sorted = entries.sort((a, b) => b[1].sips - a[1].sips);
+            $('tablePanel').hidden = !sorted.length;
+            $('table').innerHTML = sorted.map(([n, o], i) => `<tr><td>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${DG.esc(n)}</td><td class="r">${o.sips} ${w.icon}</td></tr>`).join('');
+
+            const games = Object.entries(s.games).sort((a, b) => b[1] - a[1]);
+            $('games').innerHTML = games.length
+                ? games.map(([g, n]) => `<tr><td>${GAME_NAMES[g] || DG.esc(g)}</td><td class="r">${n} ${n === 1 ? 'Runde' : 'Runden'}</td></tr>`).join('')
+                : '<tr><td class="muted">Noch nichts gespielt</td></tr>';
+        }
+
+        let confirmT = null;
+        $('reset').addEventListener('click', () => {
+            const b = $('reset');
+            if (!b.classList.contains('confirm')) {
+                b.classList.add('confirm'); b.textContent = 'Sicher? Nochmal tippen';
+                confirmT = setTimeout(() => { b.classList.remove('confirm'); b.textContent = '🌙 Neuer Abend (alles auf 0)'; }, 3000);
+                return;
+            }
+            clearTimeout(confirmT);
+            DG.resetStats();
+            try {
+                const r = JSON.parse(localStorage.getItem('trink-roulette-v1') || 'null');
+                if (r && Array.isArray(r.players)) { r.players.forEach(p => p.sips = 0); localStorage.setItem('trink-roulette-v1', JSON.stringify(r)); }
+            } catch (e) {}
+            b.classList.remove('confirm'); b.textContent = '🌙 Neuer Abend (alles auf 0)';
+            render();
+        });
+
+        DG.topbar('🏆 Awards', render);
+        render();
+    })();
+    </script>
+</body>
+</html>

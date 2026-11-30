@@ -184,5 +184,46 @@
         document.body.prepend(bar);
     }
 
-    window.DG = { esc, rand, pick, shuffle, settings, saveSettings, words, amount, fill, loadPlayers, savePlayers, playerWidget, deck, sfx, audio, vibrate, topbar };
+    /* Eigene Karten */
+    const CUSTOM_KEY = 'drunkgame-custom';
+    function customAll() { const c = readJSON(CUSTOM_KEY); return c && typeof c === 'object' ? c : {}; }
+    function custom(key) { const l = customAll()[key]; return Array.isArray(l) ? l.filter(t => typeof t === 'string' && t.trim()) : []; }
+    function setCustom(key, list) { const c = customAll(); c[key] = list; writeJSON(CUSTOM_KEY, c); }
+
+    /* Statistik für die Awards */
+    const STATS_KEY = 'drunkgame-stats';
+    function stats() { const s = readJSON(STATS_KEY); return s && typeof s === 'object' && s.players ? s : { players: {}, games: {} }; }
+    function track(name, field, n = 1) {
+        if (!name) return;
+        const s = stats();
+        const p = s.players[name] || (s.players[name] = {});
+        p[field] = (p[field] || 0) + n;
+        writeJSON(STATS_KEY, s);
+    }
+    function countGame(game) {
+        const s = stats();
+        s.games[game] = (s.games[game] || 0) + 1;
+        writeJSON(STATS_KEY, s);
+    }
+    function resetStats() { writeJSON(STATS_KEY, { players: {}, games: {} }); }
+
+    /* Bildschirm bleibt an, solange gespielt wird */
+    let wakeLock = null;
+    async function keepAwake() {
+        try {
+            if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            }
+        } catch (e) { /* nicht unterstützt oder abgelehnt */ }
+    }
+    document.addEventListener('pointerdown', keepAwake, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+    /* Offline-App (Service Worker) */
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+
+    window.DG = { custom, setCustom, customAll, stats, track, countGame, resetStats, esc, rand, pick, shuffle, settings, saveSettings, words, amount, fill, loadPlayers, savePlayers, playerWidget, deck, sfx, audio, vibrate, topbar };
 })();

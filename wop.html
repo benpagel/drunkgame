@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Wahrheit oder Pflicht</title>
     <link rel="stylesheet" href="shared.css">
     <style>
@@ -26,8 +32,9 @@
             <button class="btn blue" id="truthBtn" type="button">😇 Wahrheit</button>
             <button class="btn red" id="dareBtn" type="button">😈 Pflicht</button>
         </div>
-        <div id="after" hidden>
-            <button class="btn" id="nextBtn" type="button">Nächste Person →</button>
+        <div class="btn-row" id="after" hidden>
+            <button class="btn ghost" id="refuseBtn" type="button" style="flex:0 0 40%">🐔 Verweigert</button>
+            <button class="btn" id="nextBtn" type="button">✅ Gemacht →</button>
         </div>
 
         <section class="panel" style="margin-top:18px">
@@ -37,67 +44,15 @@
         </section>
     </main>
 
+    <script src="content.js"></script>
     <script src="shared.js"></script>
     <script>
     (() => {
-        const TRUTH = [
-            'Was war der peinlichste Moment deines Lebens?',
-            'Wen aus dieser Runde würdest du auf eine einsame Insel mitnehmen – und warum?',
-            'Was ist die größte Lüge, die du je erzählt hast?',
-            'Welche Nachricht in deinem Handy dürfte hier niemand lesen?',
-            'Was war dein schlimmstes Date?',
-            'Worauf bist du heimlich eifersüchtig?',
-            'Was hast du zuletzt gegoogelt?',
-            'Was ist deine unbeliebteste Meinung?',
-            'Welche Angewohnheit von dir ist am peinlichsten?',
-            'Wem aus dieser Runde würdest du am ehesten dein Handy entsperrt geben?',
-            'Was war das Dümmste, was du je betrunken gemacht hast?',
-            'Was ist dein heimlicher Guilty-Pleasure-Song?',
-            'Wen hast du zuletzt gestalkt?',
-            'Hast du schon mal jemanden aus dieser Runde angelogen? Worüber?',
-            'Was würdest du tun, wenn du einen Tag unsichtbar wärst?',
-            'Was ist der kindischste Grund, aus dem du je beleidigt warst?',
-            'Welches Kompliment hast du nie vergessen?',
-            'Wer aus dieser Runde hat den besten Style?',
-            'Was hättest du gerne früher gewusst?',
-            'Wovor hast du richtig Angst?',
-            'Was war dein peinlichster Spitzname?',
-            'Hast du schon mal jemandem ein Geschenk weiterverschenkt?',
-            'Welche Person hat dich zuletzt so richtig genervt?',
-            'Was würdest du ändern, wenn du einen Tag Bundeskanzler wärst?',
-            'Was hast du in letzter Zeit bereut?',
-            'Wer aus dieser Runde würde in einem Horrorfilm als Erstes sterben?',
-        ];
-        const DARE = [
-            'Mach 10 Kniebeugen und zähl laut auf Französisch (oder versuch es).',
-            'Sing den Refrain eines Liedes, das die Gruppe aussucht.',
-            'Lass die Gruppe eine Story auf deinem Handy posten (harmlos!).',
-            'Sprich bis zu deinem nächsten Zug nur in Reimen.',
-            'Imitiere jemanden aus der Runde, bis jemand errät, wer es ist.',
-            'Tanz 30 Sekunden ohne Musik.',
-            'Zeig das letzte Foto in deiner Galerie.',
-            'Ruf jemanden an und sag „Ich wollte nur sagen, dass ich dich mag“.',
-            'Lass dir von der Person links eine Frisur machen.',
-            'Erzähl einen Witz – wenn keiner lacht: {NS:2}.',
-            'Mach ein Kompliment an jede Person in der Runde.',
-            'Sprich die nächsten 3 Runden mit Akzent.',
-            'Halte 30 Sekunden lang Augenkontakt mit der Person rechts.',
-            'Lies deine letzte gesendete Nachricht laut vor.',
-            'Mach deine beste Model-Pose und lass ein Foto machen.',
-            'Mach eine Liebeserklärung an einen Gegenstand im Raum.',
-            'Gib der Person gegenüber eine 30-Sekunden-Massage an den Schultern.',
-            'Versuch, mit der Zunge deine Nase zu berühren.',
-            'Schreib einer zufälligen Person aus deinen Kontakten nur „🍍“.',
-            'Lass die Gruppe deine nächsten 2 Emojis aussuchen, die du jemandem schickst.',
-            'Mach 15 Sekunden lang eine Planke.',
-            'Iss oder trink etwas, das die Gruppe zusammenmischt (nichts Gefährliches!).',
-            'Erzähl eine Geschichte, in der jeder Satz mit dem gleichen Buchstaben beginnt.',
-            'Tausch ein Kleidungsstück mit der Person links.',
-            'Sprich bis zum nächsten Zug von dir selbst nur in der 3. Person.',
-        ];
+        const TRUTH = CONTENT.truth;
+        const DARE = CONTENT.dare;
 
         let players = [], turn = -1;
-        const truths = DG.deck(() => TRUTH), dares = DG.deck(() => DARE);
+        const truths = DG.deck(() => TRUTH.concat(DG.custom('truth'))), dares = DG.deck(() => DARE.concat(DG.custom('dare')));
         const $ = id => document.getElementById(id);
 
         function rule() { return `Verweigert? Dann gibt’s ${DG.amount(3)}.`; }
@@ -127,6 +82,7 @@
             $('rule').innerHTML = rule();
             $('choice').hidden = true; $('after').hidden = false;
             DG.sfx.flip();
+            DG.countGame('wop');
         }
 
         DG.topbar('Wahrheit oder Pflicht', () => { if (!$('after').hidden) $('rule').innerHTML = rule(); });
@@ -135,6 +91,11 @@
         $('truthBtn').addEventListener('click', () => choose('truth'));
         $('dareBtn').addEventListener('click', () => choose('dare'));
         $('nextBtn').addEventListener('click', nextPerson);
+        $('refuseBtn').addEventListener('click', () => {
+            if (players.length && turn >= 0) { DG.track(players[turn], 'refused'); DG.track(players[turn], 'sips', 3); }
+            DG.sfx.fail();
+            nextPerson();
+        });
         nextPerson();
         $('card').classList.remove('pop');
     })();

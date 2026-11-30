@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Stirnraten</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+        .cat {
+            padding: 18px 10px; border-radius: 15px; border: 2px solid transparent; background: var(--card);
+            color: white; font-size: 1.05rem; font-weight: 700; text-align: center;
+        }
+        .cat.active { border-color: var(--accent); background: #3a3520; }
+        .opts { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .play {
+            position: fixed; inset: 0; z-index: 50; background: #1e3a8a; color: white;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+            padding: 20px; transition: background 0.15s; user-select: none; -webkit-user-select: none;
+        }
+        .play.ok { background: #138a46; }
+        .play.skip { background: #b3122a; }
+        .play .word { font-size: clamp(2.4rem, 11vw, 6.5rem); font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; max-width: 100%; }
+        .play .timer { position: absolute; top: 14px; left: 0; right: 0; font-size: 1.6rem; font-weight: 800; opacity: 0.9; }
+        .play .score { position: absolute; top: 18px; right: 20px; font-size: 1.1rem; opacity: 0.85; }
+        .play .zones { position: absolute; inset: 0; display: flex; }
+        .play .zones button { flex: 1; background: none; border: none; color: rgba(255,255,255,0.4); font-size: 0.9rem; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; }
+        .play .stop { position: absolute; top: 12px; left: 14px; z-index: 2; background: rgba(0,0,0,0.3); border: none; color: white; border-radius: 20px; padding: 8px 12px; }
+        .results { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 12px; }
+        .results li { padding: 4px 0; break-inside: avoid; }
+        .results .ok { color: var(--secondary); }
+        .results .skip { color: var(--muted); text-decoration: line-through; }
+        .big-score { font-size: 3rem; font-weight: 900; color: var(--accent); text-align: center; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <main class="wrap" id="setup">
+        <p class="muted small center" style="margin-top:0">Handy an die Stirn halten, die anderen erklären.
+            <b>Nach unten kippen</b> = erraten ✅, <b>nach oben kippen</b> = passen ⏭️. Tippen geht auch.</p>
+        <div class="cats" id="cats"></div>
+        <div class="panel">
+            <div class="segmented" id="time">
+                <button type="button" data-t="45">45 s</button>
+                <button type="button" data-t="60">60 s</button>
+                <button type="button" data-t="90">90 s</button>
+            </div>
+            <div class="opts">
+                <label class="small"><input type="checkbox" id="invert"> Neigung umkehren</label>
+                <span class="small muted" id="sensor">Sensor: –</span>
+            </div>
+        </div>
+        <div id="resultBox" class="panel" hidden></div>
+        <button class="btn" id="startBtn" type="button">▶️ Los geht’s</button>
+    </main>
+
+    <div class="play" id="play" hidden>
+        <button class="stop" id="stopBtn" type="button">✕ Stopp</button>
+        <div class="timer" id="timer"></div>
+        <div class="score" id="score"></div>
+        <div class="zones" id="zones">
+            <button type="button" data-a="skip">⏭️ Passen</button>
+            <button type="button" data-a="ok">✅ Richtig</button>
+        </div>
+        <div class="word" id="word"></div>
+    </div>
+
+    <script src="content.js"></script>
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const CATS = Object.assign({}, CONTENT.stirn);
+        if (DG.custom('stirn').length) CATS['✏️ Eigene'] = DG.custom('stirn');
+        const names = Object.keys(CATS);
+        let cat = names[0], seconds = 60, invert = false;
+        try { const s = JSON.parse(localStorage.getItem('drunkgame-stirn') || 'null'); if (s) { if (names.includes(s.cat)) cat = s.cat; seconds = s.seconds || 60; invert = !!s.invert; } } catch (e) {}
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const saveOpts = () => { try { localStorage.setItem('drunkgame-stirn', JSON.stringify({ cat, seconds, invert })); } catch (e) {} };
+
+        function renderSetup() {
+            $('cats').innerHTML = names.map(n => `<button class="cat ${n === cat ? 'active' : ''}" type="button" data-c="${DG.esc(n)}">${DG.esc(n)}</button>`).join('');
+            document.querySelectorAll('#time button').forEach(b => b.classList.toggle('active', Number(b.dataset.t) === seconds));
+            $('invert').checked = invert;
+        }
+
+        let words = [], current = '', log = [], endAt = 0, timer = 0, running = false, armed = true, locked = false, sensorSeen = false;
+
+        function nextWord() {
+            if (!words.length) words = DG.shuffle(CATS[cat]);
+            current = words.pop();
+            $('word').textContent = current;
+            $('score').textContent = `${log.filter(l => l[1]).length} ✅`;
+        }
+        function act(ok) {
+            if (!running || locked) return;
+            locked = true;
+            log.push([current, ok]);
+            $('play').classList.add(ok ? 'ok' : 'skip');
+            $('word').textContent = ok ? '✅ Richtig!' : '⏭️ Weiter';
+            ok ? DG.sfx.win() : DG.sfx.fail();
+            DG.vibrate(ok ? 60 : [30, 30, 30]);
+            setTimeout(() => { $('play').classList.remove('ok', 'skip'); locked = false; if (running) nextWord(); }, 700);
+        }
+
+        async function start() {
+            DG.audio();
+            // Bewegungssensor-Freigabe (iPhone fragt nach)
+            try {
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    await DeviceMotionEvent.requestPermission();
+                }
+            } catch (e) { /* dann eben per Tippen */ }
+            try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+            try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+
+            words = DG.shuffle(CATS[cat]); log = [];
+            $('play').hidden = false;
+            $('timer').textContent = '';
+            $('score').textContent = '';
+            for (const n of ['An die Stirn!', '3', '2', '1']) {
+                $('word').textContent = n; DG.sfx.tick();
+                await new Promise(r => setTimeout(r, n.length > 1 ? 1200 : 800));
+                if ($('play').hidden) return;
+            }
+            running = true; armed = true;
+            endAt = Date.now() + seconds * 1000;
+            nextWord();
+            tickTimer();
+            DG.countGame('stirn');
+        }
+        function tickTimer() {
+            const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+            $('timer').textContent = left;
+            if (left <= 5 && left > 0) DG.sfx.tick();
+            if (left <= 0) return finish();
+            timer = setTimeout(tickTimer, 1000);
+        }
+        function finish() {
+            running = false; clearTimeout(timer);
+            DG.sfx.boom();
+            $('play').hidden = true;
+            try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+            try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {}
+            const ok = log.filter(l => l[1]).length;
+            $('resultBox').hidden = false;
+            $('resultBox').innerHTML = `<div class="big-score">${ok} ✅</div>
+                <p class="center muted small">${DG.esc(cat)} · ${seconds} s</p>
+                <ul class="results">${log.map(([w, o]) => `<li class="${o ? 'ok' : 'skip'}">${o ? '✅' : '⏭️'} ${DG.esc(w)}</li>`).join('') || '<li class="muted">Nichts geraten 🙈</li>'}</ul>`;
+            $('startBtn').textContent = '▶️ Nächstes Team';
+        }
+
+        // Kippen erkennen: z-Schwerkraft. Hochkant an der Stirn ≈ 0, Bildschirm Richtung Boden = erraten.
+        window.addEventListener('devicemotion', e => {
+            const g = e.accelerationIncludingGravity;
+            if (!g || g.z == null) return;
+            if (!sensorSeen) { sensorSeen = true; $('sensor').textContent = 'Sensor: ✅ aktiv'; }
+            if (!running) return;
+            let z = g.z * (isIOS ? -1 : 1) * (invert ? -1 : 1);
+            if (armed && z < -7) { armed = false; act(true); }
+            else if (armed && z > 7) { armed = false; act(false); }
+            else if (Math.abs(z) < 4) armed = true;
+        });
+
+        $('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; saveOpts(); renderSetup(); });
+        $('time').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; seconds = Number(b.dataset.t); saveOpts(); renderSetup(); });
+        $('invert').addEventListener('change', e => { invert = e.target.checked; saveOpts(); });
+        $('startBtn').addEventListener('click', start);
+        $('zones').addEventListener('click', e => { const b = e.target.closest('button'); if (b) act(b.dataset.a === 'ok'); });
+        $('stopBtn').addEventListener('click', () => { if (running) finish(); else { $('play').hidden = true; } });
+
+        DG.topbar('Stirnraten');
+        renderSetup();
+        setTimeout(() => { if (!sensorSeen) $('sensor').textContent = 'Sensor: startet beim Spielen'; }, 1500);
+    })();
+    </script>
+</body>
+</html>

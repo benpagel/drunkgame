@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Wer würde eher</title>
     <link rel="stylesheet" href="shared.css">
     <style>
@@ -26,52 +32,12 @@
         </div>
     </main>
 
+    <script src="content.js"></script>
     <script src="shared.js"></script>
     <script>
     (() => {
-        const Q = [
-            '… bei einer Zombie-Apokalypse als Erstes sterben?',
-            '… sich auf einer Party mit dem Gastgeber streiten?',
-            '… im Lotto gewinnen und alles in einem Jahr ausgeben?',
-            '… aus Versehen eine Nachricht an den Chef schicken, die nicht für ihn war?',
-            '… bei einer Castingshow mitmachen?',
-            '… nachts um 3 noch Döner holen?',
-            '… im Urlaub den Pass verlieren?',
-            '… sich ein Tattoo mit dem Namen des Partners stechen lassen?',
-            '… heimlich ein Tagebuch führen?',
-            '… berühmt werden?',
-            '… beim Kochen die Küche abfackeln?',
-            '… in einer Reality-Show landen?',
-            '… auf dem Weg nach Hause einschlafen?',
-            '… einem Fremden das Herz brechen?',
-            '… 10 Katzen haben?',
-            '… eine Weltreise ohne Plan starten?',
-            '… beim ersten Date zu spät kommen?',
-            '… als Letztes von der Party gehen?',
-            '… einen Streit anfangen, weil die Pizza falsch geschnitten ist?',
-            '… den Ex zurücknehmen?',
-            '… bei einem Horrorfilm schreien?',
-            '… in einem Escape Room alle anderen anschreien?',
-            '… morgens um 6 joggen gehen – freiwillig?',
-            '… mit dem Handy in der Hand einschlafen?',
-            '… sich bei einem Spiel ungerecht behandelt fühlen?',
-            '… Millionär werden?',
-            '… sich bei der Hochzeit danebenbenehmen?',
-            '… den Geburtstag der besten Freundin oder des besten Freundes vergessen?',
-            '… in eine Schlägerei geraten?',
-            '… heimlich die Netflix-Serie weitergucken, die man zusammen schaut?',
-            '… alleine auf ein Konzert gehen?',
-            '… eine Sekte gründen?',
-            '… beim Flirten völlig versagen?',
-            '… seine Meinung nach 5 Minuten wieder ändern?',
-            '… im Supermarkt eine Szene machen?',
-            '… nach dem ersten Bier schon lallen?',
-            '… nach Mallorca auswandern?',
-            '… in der Bahn einschlafen und an der Endstation aufwachen?',
-            '… ein Geheimnis ausplaudern?',
-            '… für Geld etwas richtig Ekliges essen?',
-        ];
-        const pile = DG.deck(() => Q);
+        const Q = CONTENT.eher;
+        const pile = DG.deck(() => Q.concat(DG.custom('eher').map(t => /^(…|\.\.\.)/.test(t) ? t : '… ' + t)));
         const $ = id => document.getElementById(id);
         let counting = false, current = null;
 
@@ -87,6 +53,7 @@
             card.innerHTML = `<div class="label">Wer würde eher …</div><div class="text">${DG.esc(current)}</div><div class="sub">${rule()}</div>`;
             card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
             DG.sfx.flip();
+            DG.countGame('eher');
         }
         function countdown() {
             if (counting || !current) return;
