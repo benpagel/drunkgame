@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Busfahrer</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .who { text-align: center; font-size: 1.7rem; font-weight: bold; color: var(--accent); margin: 4px 0 2px; overflow-wrap: anywhere; }
+        .phase { text-align: center; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
+        .row { display: flex; justify-content: center; gap: 8px; margin: 16px 0; flex-wrap: nowrap; }
+        .pc {
+            width: min(16vw, 66px); aspect-ratio: 5 / 7; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: bold; font-size: clamp(0.9rem, 4.5vw, 1.25rem); line-height: 1.1;
+            background: #fdfdfd; color: #111; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+        }
+        .pc.red { color: #d63031; }
+        .pc.down { background: repeating-linear-gradient(45deg, #b3122a 0 6px, #ff4757 6px 12px); border: 3px solid white; }
+        .pc.empty { background: none; border: 2px dashed #555; box-shadow: none; }
+        .pc.active { outline: 3px solid var(--accent); outline-offset: 2px; }
+        .pc.flip { animation: flipIn 0.35s ease; }
+        @keyframes flipIn { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+        .q { text-align: center; font-size: 1.3rem; font-weight: 700; margin: 6px 0 14px; }
+        .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+        .answers.four { grid-template-columns: repeat(4, 1fr); }
+        .answers .btn { padding: 16px 6px; font-size: 1.1rem; }
+        .suit-btn { font-size: 1.8rem !important; background: #fdfdfd !important; color: #111 !important; }
+        .suit-btn.red { color: #d63031 !important; }
+        .feedback { min-height: 3.2em; text-align: center; font-size: 1.05rem; line-height: 1.4; margin-bottom: 10px; }
+        .feedback .ok { color: var(--secondary); font-weight: bold; }
+        .feedback .bad { color: var(--primary); font-weight: bold; }
+        .summary { width: 100%; border-collapse: collapse; margin: 6px 0 14px; }
+        .summary td { padding: 8px 6px; border-top: 1px solid #444; }
+        .summary td:last-child { text-align: right; color: var(--accent); white-space: nowrap; }
+        .summary tr.bus td { color: var(--primary); font-weight: bold; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="phase" id="phase">Runde 1 · Vorrunde</div>
+        <div class="who" id="who">–</div>
+        <div class="row" id="row"></div>
+        <div class="q" id="q"></div>
+        <div class="answers" id="answers"></div>
+        <div class="feedback" id="feedback"></div>
+        <div id="summary" hidden></div>
+        <button class="btn" id="nextBtn" type="button" hidden>Weiter →</button>
+
+        <section class="panel" style="margin-top:18px" id="playerPanel">
+            <h2>Spieler</h2>
+            <div id="players"></div>
+            <p class="muted small" style="margin:10px 0 0">Ohne Spieler spielst du alleine Busfahrer.</p>
+        </section>
+        <section class="panel">
+            <details>
+                <summary class="muted">Regeln</summary>
+                <p class="small" style="line-height:1.5">
+                    <b>Vorrunde:</b> Jede Person beantwortet 4 Fragen zu ihren Karten: Rot oder Schwarz? Höher oder tiefer?
+                    Innerhalb oder außerhalb? Welche Farbe? Bei Frage 1 geht es um 1 Schluck, bei Frage 4 um 4.
+                    Richtig = verteilen, falsch = selbst trinken. Wer am meisten trinken musste, wird <b>Busfahrer</b>.<br><br>
+                    <b>Busfahrt:</b> 5 Karten liegen verdeckt. Für jede Karte raten: höher oder tiefer als die vorherige?
+                    Falsch = so viele Schlucke wie die Position, und alles beginnt von vorne. Erst wenn alle 5 geschafft sind, darfst du aussteigen.
+                    Gleiche Werte zählen immer als falsch. Ass ist die höchste Karte.
+                </p>
+            </details>
+        </section>
+        <button class="btn ghost" id="restart" type="button">🔄 Neues Spiel</button>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const RANKS = ['2','3','4','5','6','7','8','9','10','B','D','K','A'];
+        const SUITS = [['♠', false], ['♥', true], ['♦', true], ['♣', false]];
+        const BUS_LEN = 5;
+
+        let deck = [];
+        function drawCard() {
+            if (!deck.length) deck = DG.shuffle(RANKS.flatMap((r, v) => SUITS.map(([s, red]) => ({ r, v: v + 2, s, red }))));
+            return deck.pop();
+        }
+        const cardHTML = (c, extra = '') => c
+            ? `<div class="pc ${c.red ? 'red' : ''} ${extra}"><span>${c.r}</span><span>${c.s}</span></div>`
+            : `<div class="pc empty ${extra}"></div>`;
+
+        let players = [], idx = 0, q = 0, cards = [], results = {}, mode = 'pre', waiting = false;
+        let busName = '', busRow = [], busPos = 0, busSips = 0, busTries = 1;
+
+        function list() { return players.length ? players : ['Du']; }
+
+        /* ---------- Vorrunde ---------- */
+        const QUESTIONS = [
+            { q: 'Rot oder Schwarz?', a: [['🟥 Rot', 'red', 'red'], ['⬛ Schwarz', 'black', 'blue']] },
+            { q: 'Höher oder tiefer als die erste Karte?', a: [['⬆️ Höher', 'hi', 'blue'], ['⬇️ Tiefer', 'lo', 'purple']] },
+            { q: 'Innerhalb oder außerhalb der ersten beiden?', a: [['↔️ Innerhalb', 'in', 'blue'], ['⬅️➡️ Außerhalb', 'out', 'purple']] },
+            { q: 'Welche Farbe?', a: SUITS.map(([s]) => [s, s, '']) },
+        ];
+
+        function check(qi, ans, c) {
+            if (qi === 0) return (ans === 'red') === c.red;
+            if (qi === 1) return ans === 'hi' ? c.v > cards[0].v : c.v < cards[0].v;
+            if (qi === 2) {
+                const lo = Math.min(cards[0].v, cards[1].v), hi = Math.max(cards[0].v, cards[1].v);
+                return ans === 'in' ? (c.v > lo && c.v < hi) : (c.v < lo || c.v > hi);
+            }
+            return ans === c.s;
+        }
+
+        function renderPre() {
+            mode = 'pre';
+            const name = list()[idx];
+            $('phase').textContent = `Vorrunde · ${idx + 1}/${list().length}`;
+            $('who').textContent = name;
+            $('row').innerHTML = [0, 1, 2, 3].map(i => cards[i] ? cardHTML(cards[i]) : `<div class="pc down ${i === q ? 'active' : ''}"></div>`).join('');
+            $('summary').hidden = true;
+            if (q < 4) {
+                const Q = QUESTIONS[q];
+                $('q').textContent = `${q + 1}. ${Q.q}`;
+                $('answers').className = 'answers' + (q === 3 ? ' four' : '');
+                $('answers').innerHTML = Q.a.map(([label, val, color]) =>
+                    `<button class="btn ${color} ${q === 3 ? 'suit-btn' + (val === '♥' || val === '♦' ? ' red' : '') : ''}" type="button" data-a="${val}">${label}</button>`).join('');
+                $('answers').hidden = false;
+                $('nextBtn').hidden = true;
+            }
+        }
+
+        function answerPre(ans) {
+            if (waiting) return;
+            DG.audio();
+            const c = drawCard();
+            const ok = check(q, ans, c);
+            cards[q] = c;
+            const n = q + 1;
+            const name = list()[idx];
+            if (!ok) { results[name] = (results[name] || 0) + n; DG.track(players.length ? name : '', 'sips', n); }
+            $('feedback').innerHTML = ok
+                ? `<span class="ok">Richtig!</span> ${DG.esc(name)} verteilt ${DG.amount(n)}.`
+                : `<span class="bad">Falsch!</span> ${DG.esc(name)} ${DG.words().T} ${DG.amount(n)}.`;
+            ok ? DG.sfx.win() : DG.sfx.fail();
+            q++;
+            renderPre();
+            const flipped = $('row').children[q - 1]; flipped && flipped.classList.add('flip');
+            if (q >= 4) {
+                $('q').textContent = '';
+                $('answers').hidden = true;
+                const last = idx >= list().length - 1;
+                $('nextBtn').textContent = last ? 'Zur Auswertung →' : `Weiter: ${list()[idx + 1]} →`;
+                $('nextBtn').hidden = false;
+            }
+        }
+
+        function nextPre() {
+            if (idx < list().length - 1) {
+                idx++; q = 0; cards = [];
+                $('feedback').textContent = '';
+                renderPre();
+            } else summary();
+        }
+
+        function summary() {
+            mode = 'summary';
+            const L = list();
+            const max = Math.max(...L.map(n => results[n] || 0));
+            const top = L.filter(n => (results[n] || 0) === max);
+            busName = DG.pick(top);
+            $('phase').textContent = 'Auswertung';
+            $('who').textContent = `🚌 ${busName}`;
+            $('row').innerHTML = '';
+            $('q').textContent = top.length > 1 && L.length > 1 ? 'Gleichstand – das Los hat entschieden!' : (L.length > 1 ? 'fährt den Bus!' : 'Ab in den Bus!');
+            $('answers').hidden = true;
+            $('feedback').textContent = '';
+            const w = DG.words();
+            $('summary').innerHTML = `<table class="summary">${[...L].sort((a, b) => (results[b] || 0) - (results[a] || 0))
+                .map(n => `<tr class="${n === busName ? 'bus' : ''}"><td>${n === busName ? '🚌 ' : ''}${DG.esc(n)}</td><td>${results[n] || 0} ${w.icon}</td></tr>`).join('')}</table>`;
+            $('summary').hidden = false;
+            $('nextBtn').textContent = '🚌 Busfahrt starten';
+            $('nextBtn').hidden = false;
+        }
+
+        /* ---------- Busfahrt ---------- */
+        function startBus(fresh) {
+            mode = 'bus';
+            if (fresh) { busSips = 0; busTries = 1; }
+            busRow = Array.from({ length: BUS_LEN }, drawCard);
+            busPos = 0;
+            $('summary').hidden = true;
+            $('nextBtn').hidden = true;
+            renderBus();
+        }
+        function renderBus() {
+            $('phase').textContent = `Busfahrt · Versuch ${busTries}`;
+            $('who').textContent = `🚌 ${busName}`;
+            $('row').innerHTML = busRow.map((c, i) => i <= busPos ? cardHTML(c) : `<div class="pc down ${i === busPos + 1 ? 'active' : ''}"></div>`).join('');
+            $('q').textContent = `Ist Karte ${busPos + 2} höher oder tiefer?`;
+            $('answers').className = 'answers';
+            $('answers').innerHTML = `<button class="btn blue" type="button" data-a="hi">⬆️ Höher</button><button class="btn purple" type="button" data-a="lo">⬇️ Tiefer</button>`;
+            $('answers').hidden = false;
+        }
+        function answerBus(ans) {
+            if (waiting) return;
+            DG.audio();
+            const prev = busRow[busPos], next = busRow[busPos + 1];
+            const ok = ans === 'hi' ? next.v > prev.v : next.v < prev.v;
+            busPos++;
+            $('row').innerHTML = busRow.map((c, i) => i <= busPos ? cardHTML(c, i === busPos ? 'flip' : '') : `<div class="pc down"></div>`).join('');
+            if (ok) {
+                DG.sfx.flip();
+                if (busPos >= BUS_LEN - 1) return busDone();
+                $('feedback').innerHTML = `<span class="ok">Richtig!</span> Weiter so …`;
+                renderBus();
+            } else {
+                const n = busPos;
+                busSips += n;
+                DG.track(players.length ? busName : '', 'sips', n);
+                DG.track(players.length ? busName : '', 'busSips', n);
+                DG.sfx.fail(); DG.vibrate(150);
+                $('feedback').innerHTML = `<span class="bad">Falsch!</span> ${DG.amount(n)} – und zurück auf Anfang!`;
+                $('answers').hidden = true;
+                waiting = true;
+                setTimeout(() => { waiting = false; busTries++; startBus(false); }, 1600);
+            }
+        }
+        function busDone() {
+            mode = 'done';
+            DG.sfx.win(); DG.vibrate([80, 40, 80]);
+            DG.countGame('busfahrer');
+            $('phase').textContent = 'Geschafft!';
+            $('q').textContent = '🎉 Endstation – alle aussteigen!';
+            $('answers').hidden = true;
+            $('feedback').innerHTML = `${DG.esc(busName)} hat ${busTries} ${busTries === 1 ? 'Versuch' : 'Versuche'} gebraucht und insgesamt ${DG.amount(busSips)} kassiert.`;
+            $('nextBtn').textContent = '🔄 Nochmal spielen';
+            $('nextBtn').hidden = false;
+        }
+
+        function newGame() {
+            idx = 0; q = 0; cards = []; results = {}; waiting = false;
+            deck = [];
+            $('feedback').textContent = '';
+            renderPre();
+        }
+
+        $('answers').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            mode === 'bus' ? answerBus(b.dataset.a) : answerPre(b.dataset.a);
+        });
+        $('nextBtn').addEventListener('click', () => {
+            if (mode === 'pre') nextPre();
+            else if (mode === 'summary') { $('feedback').textContent = ''; startBus(true); }
+            else newGame();
+        });
+        $('restart').addEventListener('click', newGame);
+
+        DG.topbar('Busfahrer');
+        DG.playerWidget($('players'), names => { players = names; newGame(); });
+        players = DG.loadPlayers();
+        newGame();
+    })();
+    </script>
+</body>
+</html>

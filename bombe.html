@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Bombe</title>
     <link rel="stylesheet" href="shared.css">
     <style>
@@ -36,19 +42,12 @@
         <button class="btn red" id="start" type="button">💣 Bombe scharf machen</button>
     </main>
 
+    <script src="content.js"></script>
     <script src="shared.js"></script>
     <script>
     (() => {
-        const CATS = [
-            'Automarken', 'Biersorten', 'Länder in Europa', 'Hauptstädte', 'Obst & Gemüse', 'Tiere im Zoo',
-            'Fußballvereine', 'Disney-Filme', 'Dinge im Badezimmer', 'Rapper', 'Cocktails', 'Superhelden',
-            'Pizzabeläge', 'Sportarten', 'Berufe', 'Süßigkeiten', 'Streaming-Serien', 'Marken im Supermarkt',
-            'Dinge, die man im Urlaub vergisst', 'Wörter mit „Sch“', 'Brettspiele', 'Musikinstrumente',
-            'Deutsche Städte', 'Promis mit M', 'Apps auf dem Handy', 'Dinge im Kühlschrank', 'Tanzstile',
-            'Ausreden fürs Zuspätkommen', 'Schimpfwörter, die man der Oma sagen kann', 'Dinge, die rot sind',
-            'Kleidungsstücke', 'Fast-Food-Ketten', 'Körperteile', 'Feiertage', 'Getränke ohne Alkohol',
-        ];
-        const pile = DG.deck(() => CATS);
+        const CATS = CONTENT.cats;
+        const pile = DG.deck(() => CATS.concat(DG.custom('cats')));
         const $ = id => document.getElementById(id);
         let running = false, endAt = 0, total = 0, tickTimer = null, raf = 0;
 
@@ -58,6 +57,7 @@
             if (running) return;
             DG.audio();
             running = true;
+            DG.countGame('bombe');
             document.body.classList.remove('exploded');
             const cat = pile.draw();
             $('card').innerHTML = `<div class="label">Kategorie</div><div class="text">${DG.esc(cat)}</div><div class="sub">Begriff nennen → weitergeben! Kein Begriff doppelt.</div>`;
@@ -97,7 +97,16 @@
             $('bomb').textContent = '💥';
             document.body.classList.add('exploded');
             DG.sfx.boom(); DG.vibrate([300, 100, 300]);
-            $('card').innerHTML = `<div class="boom-text">BOOM!</div><div class="sub">${rule()}</div>`;
+            const names = DG.loadPlayers();
+            $('card').innerHTML = `<div class="boom-text">BOOM!</div><div class="sub">${rule()}</div>` +
+                (names.length ? `<div class="sub small">Wer hatte die Bombe?</div><div class="chips" id="holder" style="justify-content:center;margin-top:8px">${names.map(n => `<button class="chip" type="button" style="border:none;color:inherit;padding:6px 12px">${DG.esc(n)}</button>`).join('')}</div>` : '');
+            const holder = $('holder');
+            if (holder) holder.addEventListener('click', e => {
+                const b = e.target.closest('button'); if (!b) return;
+                const name = names[[...holder.children].indexOf(b)];
+                DG.track(name, 'bombs'); DG.track(name, 'sips', 3);
+                holder.outerHTML = `<div class="sub">💥 ${DG.esc(name)} hat’s erwischt!</div>`;
+            });
             $('start').textContent = '💣 Nochmal';
             setTimeout(() => { $('start').disabled = false; $('fuse').style.transform = 'scaleX(1)'; }, 1500);
         }

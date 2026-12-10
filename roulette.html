@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Trink-Roulette</title>
     <style>
         :root {
@@ -100,6 +106,8 @@
             position: relative;
             width: min(85vw, 350px);
             height: min(85vw, 350px);
+            border-radius: 50%;
+            overflow: hidden; /* gedrehtes Quadrat nicht über den Rand ragen lassen */
         }
         #canvas {
             width: 100%;
@@ -284,6 +292,7 @@
 
     <footer>Trinkt verantwortungsvoll · Wasser zwischendurch hilft 💧</footer>
 
+<script src="shared.js"></script>
 <script>
 (() => {
     'use strict';
@@ -539,7 +548,8 @@
 
     /* ---------- Aufgaben ziehen (ohne direkte Wiederholung) ---------- */
     function pool() {
-        return CHALLENGES.filter(c => c[0] <= state.level && !(state.noAlc && c[3]));
+        const own = window.DG ? DG.custom('roulette').map(t => [1, esc(t), 0]) : [];
+        return CHALLENGES.filter(c => c[0] <= state.level && !(state.noAlc && c[3])).concat(own);
     }
     function drawChallenge() {
         if (!deck.length) {
@@ -621,6 +631,7 @@
         drawWheel(idx);
         showResult(`<span class="winner-name">${esc(winner.name)}</span><div class="challenge-text">${html}</div>`, 'pop');
         sfx.win();
+        if (window.DG) DG.countGame('roulette');
         if (navigator.vibrate) navigator.vibrate(60);
     }
 

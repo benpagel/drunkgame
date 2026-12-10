@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Eigene Karten</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tabs button { flex-shrink: 0; padding: 9px 13px; border-radius: 20px; border: 1px solid #444; background: var(--card); color: white; font-size: 0.88rem; }
+        .tabs button.active { background: var(--primary); border-color: var(--primary); font-weight: 700; }
+        .tabs .n { opacity: 0.7; margin-left: 4px; }
+        textarea {
+            width: 100%; min-height: 70px; padding: 12px; border-radius: 10px; border: none;
+            background: #444; color: white; font-size: 16px; font-family: inherit; resize: vertical;
+        }
+        .items { list-style: none; padding: 0; margin: 12px 0 0; }
+        .items li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 10px; background: var(--card-2); border-radius: 8px; margin-bottom: 6px; line-height: 1.35; overflow-wrap: anywhere; }
+        .items button { background: none; border: none; color: var(--primary); font-size: 1.1rem; flex-shrink: 0; }
+        .hint-box { font-size: 0.85rem; color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
+        code { background: #444; padding: 1px 5px; border-radius: 4px; color: var(--accent); }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <p class="muted small" style="margin-top:0">Eure eigenen Karten mit Insider-Witzen. Sie werden in die Spiele und den Party-Modus gemischt und auf diesem Handy gespeichert.</p>
+        <div class="tabs" id="tabs"></div>
+
+        <section class="panel">
+            <p class="hint-box" id="hint"></p>
+            <form id="addForm">
+                <textarea id="text" maxlength="200" placeholder=""></textarea>
+                <button class="btn" type="submit" style="margin-top:10px">➕ Hinzufügen</button>
+            </form>
+            <ul class="items" id="items"></ul>
+        </section>
+
+        <section class="panel">
+            <h2>Mit Freunden teilen</h2>
+            <div class="btn-row">
+                <button class="btn ghost" id="exportBtn" type="button">📋 Kopieren</button>
+                <button class="btn ghost" id="importToggle" type="button">📥 Einfügen</button>
+            </div>
+            <div id="importBox" hidden>
+                <textarea id="importText" placeholder="Kopierten Code hier einfügen …"></textarea>
+                <button class="btn" id="importBtn" type="button" style="margin-top:10px">Übernehmen</button>
+            </div>
+            <p class="small muted" id="shareMsg" style="margin:6px 0 0"></p>
+        </section>
+    </main>
+
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        const TABS = [
+            ['nie', '🙊 Noch nie', 'Ein „Ich hab noch nie …“-Satz, z. B. <i>… Tims Auto zerkratzt.</i>', '… beim Grillen die Würstchen fallen lassen.'],
+            ['eher', '👉 Wer würde eher', 'Ende eines „Wer würde eher …“-Satzes.', '… beim Bierpong schummeln?'],
+            ['truth', '😇 Wahrheit', 'Eine Wahrheitsfrage.', 'Was ist dein peinlichster Moment mit Tim?'],
+            ['dare', '😈 Pflicht', 'Eine Pflicht-Aufgabe.', 'Ruf Tim an und sing ihm ein Ständchen.'],
+            ['roulette', '🎡 Roulette', 'Aufgabe fürs Roulette. <code>{name}</code> = wen das Rad trifft, <code>{other}</code> = zufällige andere Person, <code>{NS}</code> = Schlucke, <code>{T}</code> = trinkt.', '{name} muss {other} ein Kompliment machen.'],
+            ['cats', '💣 Kategorien', 'Eine Kategorie für die Bombe.', 'Spitznamen von Tim'],
+            ['paranoia', '🤫 Paranoia', 'Eine „Wer hier …“-Frage.', 'Wer hier hat heimlich Tims Bier getrunken?'],
+            ['stirn', '🤔 Stirnraten', 'Ein Begriff zum Erraten (eigene Kategorie).', 'Tims Oma'],
+        ];
+        let tab = TABS[0][0];
+
+        function render() {
+            const all = DG.customAll();
+            $('tabs').innerHTML = TABS.map(([k, label]) => {
+                const n = Array.isArray(all[k]) ? all[k].length : 0;
+                return `<button type="button" data-k="${k}" class="${k === tab ? 'active' : ''}">${label}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+            }).join('');
+            const t = TABS.find(x => x[0] === tab);
+            $('hint').innerHTML = t[2];
+            $('text').placeholder = t[3];
+            const list = DG.custom(tab);
+            $('items').innerHTML = list.length
+                ? list.map((s, i) => `<li><span>${DG.esc(s)}</span><button type="button" data-i="${i}" aria-label="Löschen">✕</button></li>`).join('')
+                : '<li class="muted" style="justify-content:center">Noch keine eigenen Karten</li>';
+        }
+
+        $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; render(); });
+        $('addForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const v = $('text').value.trim().replace(/\s+/g, ' ');
+            if (!v) return;
+            const list = DG.custom(tab);
+            if (!list.includes(v)) list.push(v);
+            DG.setCustom(tab, list);
+            $('text').value = '';
+            DG.sfx.flip();
+            render();
+        });
+        $('items').addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            const list = DG.custom(tab); list.splice(Number(b.dataset.i), 1);
+            DG.setCustom(tab, list); render();
+        });
+
+        $('exportBtn').addEventListener('click', async () => {
+            const code = JSON.stringify(DG.customAll());
+            try { await navigator.clipboard.writeText(code); $('shareMsg').textContent = '✅ Kopiert! Schick den Text an Freunde – die fügen ihn hier unter „Einfügen“ ein.'; }
+            catch (e) { $('importBox').hidden = false; $('importText').value = code; $('importText').select(); $('shareMsg').textContent = 'Kopieren ging nicht automatisch – markierten Text selbst kopieren.'; }
+        });
+        $('importToggle').addEventListener('click', () => { $('importBox').hidden = !$('importBox').hidden; });
+        $('importBtn').addEventListener('click', () => {
+            try {
+                const data = JSON.parse($('importText').value);
+                let added = 0;
+                TABS.forEach(([k]) => {
+                    if (!Array.isArray(data[k])) return;
+                    const list = DG.custom(k);
+                    data[k].forEach(s => { if (typeof s === 'string' && s.trim() && !list.includes(s.trim().slice(0, 200))) { list.push(s.trim().slice(0, 200)); added++; } });
+                    DG.setCustom(k, list);
+                });
+                $('shareMsg').textContent = `✅ ${added} Karten übernommen.`;
+                $('importText').value = ''; $('importBox').hidden = true;
+                render();
+            } catch (e) { $('shareMsg').textContent = '❌ Das sieht nicht nach einem gültigen Code aus.'; }
+        });
+
+        DG.topbar('Eigene Karten');
+        render();
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a1a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Party-Modus</title>
+    <link rel="stylesheet" href="shared.css">
+    <style>
+        .badge { display: inline-block; padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; margin-bottom: 14px; background: var(--card-2); }
+        .big-card { min-height: 300px; transition: border-color 0.2s; }
+        .counter { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="big-card" id="card">
+            <span class="badge">🎉 Party-Modus</span>
+            <div class="text">Alles durcheinander!</div>
+            <div class="sub">Ich hab noch nie, Wer würde eher, Wahrheit oder Pflicht, Duelle, Regeln und mehr – bunt gemischt. Einfach reihum tippen.</div>
+        </div>
+        <button class="btn" id="next" type="button" style="background:linear-gradient(45deg,#ff4757,#a55eea,#1e90ff)">🎲 Nächste Karte</button>
+        <div class="counter" id="counter"></div>
+
+        <section class="panel" style="margin-top:18px">
+            <h2>Spieler</h2>
+            <div id="players"></div>
+            <p class="muted small" style="margin:10px 0 0">Mit Namen wird’s persönlicher – ohne geht’s auch.</p>
+        </section>
+    </main>
+
+    <script src="content.js"></script>
+    <script src="shared.js"></script>
+    <script>
+    (() => {
+        const $ = id => document.getElementById(id);
+        let players = DG.loadPlayers(), count = 0;
+        const prefix = t => /^(…|\.\.\.)/.test(t) ? t : '… ' + t;
+
+        const decks = {
+            nie: DG.deck(() => CONTENT.nie.map(c => c[1]).concat(DG.custom('nie').map(prefix))),
+            eher: DG.deck(() => CONTENT.eher.concat(DG.custom('eher').map(prefix))),
+            truth: DG.deck(() => CONTENT.truth.concat(DG.custom('truth'))),
+            dare: DG.deck(() => CONTENT.dare.concat(DG.custom('dare'))),
+            cats: DG.deck(() => CONTENT.cats.concat(DG.custom('cats'))),
+        };
+        const DUELS = [
+            'Schere-Stein-Papier, best of 3', 'Daumencatchen', 'Wer zuerst blinzelt, verliert', 'Armdrücken',
+            'Wer zuerst lacht, verliert – Gesichter schneiden erlaubt', 'Wer kann länger auf einem Bein stehen',
+            'Wer nennt zuerst 5 Länder mit B?', 'Wer zuerst „Fischers Fritz fischt frische Fische“ 3× fehlerfrei sagt',
+        ];
+        const RULES = [
+            'Ab jetzt muss jeder vor dem Trinken „Prost, {name}!“ sagen. Wer’s vergisst: {NS:1}.',
+            'Niemand darf mehr mit Vornamen angesprochen werden. Fehler: {NS:1}.',
+            'Ab jetzt wird nur mit links getrunken. Fehler: {NS:1}.',
+            'Wer flucht, {T} {NS:1}. Gilt bis zur nächsten Regel.',
+            'Das Wort „trinken“ ist verboten. Fehler: {NS:1}.',
+            '{name} ist der König. Wer {name} nicht mit „Eure Majestät“ anspricht, {T} {NS:1}.',
+            'Wer aufs Handy schaut (außer fürs Spiel), {T} {NS:1}.',
+        ];
+        const SIPS = [
+            '{name} {T} {NS:2}.', '{name} verteilt {NS:3}.', 'Alle {TP} {NS:1}. Prost! 🥂',
+            'Die Person links von {name} {T} {NS:2}.', '{name} und {other} {TP} je {NS:2}.',
+            'Wer am längsten nicht getrunken hat, {T} {NS:2}.', 'Der/die Älteste am Tisch {T} {NS:1}.',
+        ];
+
+        const TYPES = [
+            ['nie', 18, '🙊 Ich hab noch nie', '#a55eea'],
+            ['eher', 16, '👉 Wer würde eher', '#2ed573'],
+            ['truth', 9, '😇 Wahrheit', '#1e90ff'],
+            ['dare', 9, '😈 Pflicht', '#ff4757'],
+            ['cats', 8, '💣 Kategorie-Runde', '#555'],
+            ['duel', 8, '⚔️ Duell', '#e67e22'],
+            ['rule', 5, '📜 Neue Regel', '#eccc68'],
+            ['sips', 12, '🍻 Runde', '#ff6b81'],
+        ];
+
+        function person() { return players.length ? DG.pick(players) : 'Wer gerade das Handy hält'; }
+        function two() {
+            if (players.length >= 2) { const s = DG.shuffle(players); return [s[0], s[1]]; }
+            return ['Die Person mit dem Handy', 'die Person rechts davon'];
+        }
+        const b = s => `<b>${DG.esc(s)}</b>`;
+        const tpl = (t, a, o) => DG.fill(DG.esc(t)).replace(/\{name\}/g, b(a)).replace(/\{other\}/g, b(o || ''));
+
+        function pickType() {
+            const pool = TYPES;
+            let r = Math.random() * pool.reduce((s, t) => s + t[1], 0);
+            for (const t of pool) { r -= t[1]; if (r < 0) return t; }
+            return pool[0];
+        }
+
+        function next() {
+            DG.audio();
+            const [type, , label, color] = pickType();
+            const w = DG.words();
+            let text = '', sub = '';
+            if (type === 'nie') {
+                text = `Ich hab noch nie ${DG.esc(decks.nie.draw())}`;
+                sub = `Wer’s schon getan hat, ${w.T} ${DG.amount(1)}.`;
+            } else if (type === 'eher') {
+                text = `Wer würde eher ${DG.esc(decks.eher.draw())}`;
+                sub = `Auf 3 zeigen alle gleichzeitig. Die meisten Finger: ${DG.amount(2)}.`;
+            } else if (type === 'truth' || type === 'dare') {
+                const p = person();
+                text = `${b(p)}: ${DG.fill(DG.esc(decks[type].draw()))}`;
+                sub = `Verweigert? Dann gibt’s ${DG.amount(3)}.`;
+            } else if (type === 'cats') {
+                const p = person();
+                text = `Kategorie: ${b(decks.cats.draw())}`;
+                sub = `${DG.esc(p)} beginnt, dann reihum. Wer hängt oder wiederholt, ${w.T} ${DG.amount(2)}.`;
+            } else if (type === 'duel') {
+                const [a, o] = two();
+                text = `${b(a)} vs. ${b(o)}`;
+                sub = `${DG.esc(DG.pick(DUELS))} – wer verliert, ${w.T} ${DG.amount(2)}.`;
+            } else if (type === 'rule') {
+                text = tpl(DG.pick(RULES), person());
+                sub = 'Gilt bis zur nächsten Regel-Karte.';
+            } else {
+                const [a, o] = two();
+                text = tpl(DG.pick(SIPS), a, o);
+            }
+            const card = $('card');
+            card.style.borderBottomColor = color;
+            card.innerHTML = `<span class="badge" style="background:${color};color:${color === '#eccc68' ? '#222' : '#fff'}">${label}</span><div class="text">${text}</div>${sub ? `<div class="sub">${sub}</div>` : ''}`;
+            card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+            DG.sfx.flip();
+            count++;
+            $('counter').textContent = `${count}. Karte`;
+            DG.countGame('party');
+        }
+
+        DG.topbar('Party-Modus');
+        DG.playerWidget($('players'), names => { players = names; });
+        $('next').addEventListener('click', next);
+    })();
+    </script>
+</body>
+</html>
